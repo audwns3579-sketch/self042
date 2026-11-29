@@ -1359,7 +1359,7 @@ function slimInto(cv, s){
    순서: 색 보정 → 얼굴 줄이기 → 피부 보정 → 색감 덧씌우기 → 먹색 띄우기 */
 /* ── 흑백 = 차가운 셀레늄(사용자 요청 2026-11-29, 견본 5가지 중 5번). 예전 릴스 부스 흑백은 피부를 0.71 로 끌어올려
    얼굴이 하얗게 날아갔습니다. 이름(reelBwInto, reelbw)은 저장된 설정이 그대로 쓰도록 둡니다.
-   ① 빨강을 줄여 섞음(빨간 옷·커튼이 밝게 뜨지 않게) ② 피부 밝기를 0.58 에 맞춤(0.47 은 어두워 올림)(0.6~1.4배) ③ S 곡선(세기 6)
+   ① 빨강을 줄여 섞음(빨간 옷·커튼이 밝게 뜨지 않게) ② 피부 밝기를 0.58 에 맞춤(0.47 은 어두워 올림)(0.6~1.4배, 어두운 곳일수록 1배에 가깝게 — 얼굴 따라 옷·배경까지 어두워지지 않게) ③ S 곡선(세기 6)
    ④ 밝은 곳 빛 번짐 5% ⑤ 가장자리 어둡게 22% ⑥ 입자(중간 톤에 많이) ⑦ 그림자에 푸른빛, 검정 0.02·흰색 0.97 */
 var SEL_TONE = null;   // S 곡선을 1024 칸 표로(픽셀마다 exp 를 부르지 않게)
 function blurMask(vals, W, H, r){
@@ -1397,7 +1397,7 @@ function reelBwInto(cv){
     k=Math.min(1.4, Math.max(0.6, 0.58/Math.max(0.01, (h+0.5)/255)));
   }
   var hi=new Uint8Array(N);
-  for (i=0;i<N;i++){ var v=SEL_TONE[Math.min(1023, Math.min(1, L[i]*k)*1023|0)]; L[i]=v; hi[i]=v>0.7 ? Math.min(255,(v-0.7)/0.3*255) : 0; }
+  for (i=0;i<N;i++){ var v=SEL_TONE[Math.min(1023, Math.min(1, L[i]*(1+(k-1)*Math.max(0,(L[i]-0.2)/0.8)))*1023|0)]; L[i]=v; hi[i]=v>0.7 ? Math.min(255,(v-0.7)/0.3*255) : 0; }
   var hb=blurMask(hi, W, H, W/50);
   // 입자: 칸 크기 gs 인 작은 노이즈 격자를 부드럽게 이어 필름 입자처럼(긴 쪽 960px 에서 1.3px, 사진 크기에 비례)
   var gs=Math.max(1, 1.3*Math.max(W,H)/960), gw=Math.ceil(W/gs)+2, gn=new Float32Array(gw*(Math.ceil(H/gs)+2));
