@@ -197,7 +197,7 @@ function newFilter(over){
 function defaultFilters(){
   return [
     newFilter({id:"none",   name:"원본"}),
-    // 흑백 = 릴스 부스 흑백(하얀 피부·갈색빛 검정·빛 번짐·입자, reelBwInto, 밝기 -5). 예전 포토샵 "흑백 05" 표를 바꿨습니다(사용자 요청).
+    // 흑백 = 차가운 셀레늄(입자·푸른빛 그림자, reelBwInto). 릴스 부스 흑백은 얼굴이 날아가 2026-11-29 바꿨습니다(사용자 요청).
     // 인생네컷·폴라로이드·흑백 3컷 색 고르기에서 원본 바로 옆
     newFilter({id:"mono",   name:"흑백",     smooth:48, detail:74, reelbw:true}),
     // 비비드 = 진한 빈티지 화보(주황빛 빨강, 깊은 파랑, 황금빛 피부, 강한 대비). 색은 표(luts/vivid01.js)가 정합니다(사용자 요청, 2026-11-26)
@@ -1357,16 +1357,11 @@ function slimInto(cv, s){
 /* src(비디오나 캔버스)를 out 크기로 그리고 보정을 입힙니다.
    촬영·비교·실시간 미리보기가 모두 이 함수를 써서 보이는 대로 찍힙니다.
    순서: 색 보정 → 얼굴 줄이기 → 피부 보정 → 색감 덧씌우기 → 먹색 띄우기 */
-/* ── 릴스 부스 흑백(사용자 요청). 맥에서 만든 견본(파이썬)과 같은 계산입니다.
-   ① 빨강·초록을 많이 섞어 피부를 밝게 ② 피부 밝기를 0.71 에 맞춤(플래시로 밝은 부스 사진이 날아가지 않게)
-   ③ 하이키 S 곡선(reelTone) ④ 밝은 곳 빛 번짐 ⑤ 원래 색은 피부에만 12%(볼·입술 분홍기) ⑥ 어두운 쪽 갈색
-   ⑦ 가장자리 어둡게 ⑧ 입자 ⑨ 밝기 -5(사용자 요청). */
-function reelTone(v){
-  v = Math.pow(Math.min(1, v*1.15), 0.85);
-  var s = function(x){ return 1/(1+Math.exp(-(x-0.44)*6.5)); }, s0 = s(0), s1 = s(1);
-  return 0.035 + 0.95*(s(v)-s0)/(s1-s0);
-}
-var REEL_TONE = null;   // reelTone 을 1024 칸 표로(픽셀마다 exp 를 부르지 않게)
+/* ── 흑백 = 차가운 셀레늄(사용자 요청 2026-11-29, 견본 5가지 중 5번). 예전 릴스 부스 흑백은 피부를 0.71 로 끌어올려
+   얼굴이 하얗게 날아갔습니다. 이름(reelBwInto, reelbw)은 저장된 설정이 그대로 쓰도록 둡니다.
+   ① 빨강을 줄여 섞음(빨간 옷·커튼이 밝게 뜨지 않게) ② 피부 밝기를 0.47 에 맞춤(0.6~1.4배) ③ S 곡선(세기 6)
+   ④ 밝은 곳 빛 번짐 5% ⑤ 가장자리 어둡게 22% ⑥ 입자(중간 톤에 많이) ⑦ 그림자에 푸른빛, 검정 0.02·흰색 0.97 */
+var SEL_TONE = null;   // S 곡선을 1024 칸 표로(픽셀마다 exp 를 부르지 않게)
 function blurMask(vals, W, H, r){
   var c=document.createElement("canvas"); c.width=W; c.height=H;
   var x=c.getContext("2d"), im=x.createImageData(W,H), d=im.data;
@@ -1386,34 +1381,36 @@ function reelBwInto(cv){
   var ctx=cv.getContext("2d"), im, p;
   try { im=ctx.getImageData(0,0,W,H); } catch(e){ return; }
   p=im.data;
-  if (!REEL_TONE){ REEL_TONE=new Float32Array(1024); for (var t=0;t<1024;t++) REEL_TONE[t]=reelTone(t/1023); }
-  var N=W*H, L=new Float32Array(N), sk=new Uint8Array(N), hist=new Uint32Array(256), cnt=0, i, j;
+  if (!SEL_TONE){
+    var sg=function(x){ return 1/(1+Math.exp(-(x-0.5)*6)); }, s0=sg(0), s1=sg(1);
+    SEL_TONE=new Float32Array(1024); for (var t=0;t<1024;t++) SEL_TONE[t]=(sg(t/1023)-s0)/(s1-s0);
+  }
+  var N=W*H, L=new Float32Array(N), hist=new Uint32Array(256), cnt=0, i, j;
   for (i=0,j=0;i<N;i++,j+=4){
     var r=p[j], g=p[j+1], b=p[j+2];
-    L[i]=(r*0.45+g*0.45+b*0.10)/255;
-    if (skinW(r,g,b)>0.5){ sk[i]=255; hist[Math.min(255,L[i]*255|0)]++; cnt++; }
+    L[i]=(r*0.22+g*0.62+b*0.16)/255;
+    if (skinW(r,g,b)>0.5){ hist[Math.min(255,L[i]*255|0)]++; cnt++; }
   }
   var k=1;
   if (cnt > N*0.01){
     for (var h=0,acc=0;h<256;h++){ acc+=hist[h]; if (acc*2>=cnt) break; }
-    k=Math.min(1.2, Math.max(0.75, 0.71/Math.max(0.01, (h+0.5)/255)));
+    k=Math.min(1.4, Math.max(0.6, 0.47/Math.max(0.01, (h+0.5)/255)));
   }
   var hi=new Uint8Array(N);
-  for (i=0;i<N;i++){ var v=REEL_TONE[Math.min(1023, Math.min(1, L[i]*k)*1023|0)]; L[i]=v; hi[i]=v>0.6 ? Math.min(255,(v-0.6)/0.4*255) : 0; }
-  var hb=blurMask(hi, W, H, W/60), sb=blurMask(sk, W, H, W/200);
-  var cx=W/2, cy=H/2;
+  for (i=0;i<N;i++){ var v=SEL_TONE[Math.min(1023, Math.min(1, L[i]*k)*1023|0)]; L[i]=v; hi[i]=v>0.7 ? Math.min(255,(v-0.7)/0.3*255) : 0; }
+  var hb=blurMask(hi, W, H, W/50);
+  // 입자: 칸 크기 gs 인 작은 노이즈 격자를 부드럽게 이어 필름 입자처럼(긴 쪽 960px 에서 1.3px, 사진 크기에 비례)
+  var gs=Math.max(1, 1.3*Math.max(W,H)/960), gw=Math.ceil(W/gs)+2, gn=new Float32Array(gw*(Math.ceil(H/gs)+2));
+  for (i=0;i<gn.length;i++) gn[i]=Math.random()+Math.random()+Math.random()-1.5;
+  var cx=W/2, cy=H/2, sh=[0.92,0.97,1.06], hl=[1,1,1.02];
   for (i=0,j=0;i<N;i++,j+=4){
-    var l=1-(1-L[i])*(1-hb[i]/255*0.22);
-    var keep=0.12*sb[i]/255, m=(p[j]+p[j+1]+p[j+2])/765 || 1e-3;
-    var sh=(1-l)*(1-l), x=(i%W-cx)/cx, y=((i/W|0)-cy)/cy, rr=Math.sqrt(x*x+y*y);
-    var vg=1-0.35*Math.min(1, Math.max(0, rr-0.55));
-    var gr=(Math.random()+Math.random()+Math.random()-1.5)*0.07*(0.5+0.5*(1-l));
-    var o=[0.06,0.03,0];
-    for (var c=0;c<3;c++){
-      var col=Math.min(1, p[j+c]/255/m*l);
-      var v2=(l*(1-keep)+col*keep + sh*o[c])*vg + gr;
-      p[j+c]=Math.max(0, Math.min(255, v2*0.95*255));
-    }
+    var px=i%W, py=i/W|0, l=1-(1-L[i])*(1-hb[i]/255*0.05);
+    var x=(px-cx)/cx, y=(py-cy)/cy, rr=Math.sqrt(x*x+y*y);
+    l*=1-0.22*Math.min(1, Math.max(0, rr-0.5)/0.7);
+    var fx=px/gs, fy=py/gs, ix=fx|0, iy=fy|0, tx=fx-ix, ty=fy-iy, o=iy*gw+ix;
+    l+=((gn[o]*(1-tx)+gn[o+1]*tx)*(1-ty)+(gn[o+gw]*(1-tx)+gn[o+gw+1]*tx)*ty)*0.06*(0.4+2.4*l*(1-l));
+    l=0.02+0.95*Math.max(0, Math.min(1, l));
+    for (var c=0;c<3;c++) p[j+c]=Math.max(0, Math.min(255, l*(sh[c]*(1-l)+hl[c]*l)*255));
   }
   ctx.putImageData(im,0,0);
 }
