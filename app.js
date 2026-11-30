@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 39,
+    version: 40,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -48,7 +48,7 @@ function defaultConfig(){
          가운데를 자르면 2.5×7 띠가 두 장 나옵니다. 색은 손님이 원본·흑백(다른 프레임과 같은 흑백 "mono") 중에 고릅니다(looks). */
       {
         id: "bw3", name: "흑백 3컷 띠", enabled: true, instax: false, style: "bw", shots: 8,
-        looks: LOOK7(),
+        looks: LOOKS(),
         canvas: { w:1500, h:2100 },
         frame: null,
         slots: [
@@ -123,7 +123,7 @@ function defaultConfig(){
          오른쪽 맞춤은 글자 사이 간격(ls)이 마지막 글자 뒤에도 붙어서 6~8 더 바깥으로 줘야 양쪽 끝에서 같은 거리(약 19)가 됩니다.
          1컷은 문구가 하나라 그대로입니다. 끝에서 18 이상 띄워 필름 창이 가리는 가장자리(긴 쪽 약 11)를 피합니다. */
       {
-        id: "wl1", name: "와이드 가로 1컷", enabled: true, instax: true, shots: 4, looks: LOOK7(),
+        id: "wl1", name: "와이드 가로 1컷", enabled: true, instax: true, shots: 4, looks: LOOKS(),
         canvas: { w:1260, h:840 },
         frame: null,
         slots: [
@@ -135,7 +135,7 @@ function defaultConfig(){
         cut: { on:false, x:630, color:"#D8D0CA" }
       },
       {
-        id: "wl2", name: "와이드 가로 2컷", enabled: true, instax: true, shots: 4, looks: LOOK7(),
+        id: "wl2", name: "와이드 가로 2컷", enabled: true, instax: true, shots: 4, looks: LOOKS(),
         canvas: { w:1260, h:840 },
         frame: null,
         slots: [
@@ -149,7 +149,7 @@ function defaultConfig(){
         cut: { on:false, x:630, color:"#D8D0CA" }
       },
       {
-        id: "wp1", name: "와이드 세로 1컷", enabled: true, instax: true, shots: 4, looks: LOOK7(),
+        id: "wp1", name: "와이드 세로 1컷", enabled: true, instax: true, shots: 4, looks: LOOKS(),
         canvas: { w:840, h:1260 },
         frame: null,
         slots: [
@@ -161,7 +161,7 @@ function defaultConfig(){
         cut: { on:false, x:420, color:"#D8D0CA" }
       },
       {
-        id: "wp2", name: "와이드 세로 2컷", enabled: true, instax: true, shots: 4, looks: LOOK7(),
+        id: "wp2", name: "와이드 세로 2컷", enabled: true, instax: true, shots: 4, looks: LOOKS(),
         canvas: { w:840, h:1260 },
         frame: null,
         slots: [
@@ -184,9 +184,9 @@ function defaultConfig(){
 /* builtin: 앱에 들어 있는 표(값은 따로 받은 파일의 전역 변수, 예: luts/bw05.js 의 BW05_LUT_DATA). 설정에는 이름만 저장해 가볍게 둡니다 */
 var BW05_LUT = { id:"bw05", name:"흑백 05", kind:"cube", size:33, builtin:"BW05_LUT_DATA" };
 var BWG_LUT = { id:"bwgreen", name:"흑백 녹색 필터", kind:"cube", size:33, builtin:"BWG_LUT_DATA" };   // luts/bwgreen.js
-// 사용자가 포토샵에서 고른 색감 5개(2026-11-30, luts/looks1130.js). 색 고르기 순서: 원본 · 기본흑백 · flash · 로우흑백 · 빈티지흑백 · 시네마 · 썸머
+// 사용자가 포토샵에서 고른 색감(2026-11-30, luts/looks1130.js). 색 고르기: 원본 · 기본흑백 · 로우흑백 · 시네마. flash·빈티지흑백·썸머는 같은 날 뺐습니다(사용자 요청, 표는 남김)
 function lut1130(id, name, v){ return { id:id, name:name, kind:"cube", size:33, builtin:v }; }
-function LOOK7(){ return [ {id:"none", name:"원본"}, {id:"mono", name:"기본흑백"}, {id:"flash", name:"flash"}, {id:"lowbw", name:"로우흑백"}, {id:"vintbw", name:"빈티지흑백"}, {id:"cinema", name:"시네마"}, {id:"summer", name:"썸머"} ]; }
+function LOOKS(){ return [ {id:"none", name:"원본"}, {id:"mono", name:"기본흑백"}, {id:"lowbw", name:"로우흑백"}, {id:"cinema", name:"시네마"} ]; }
 var VIVID_LUT = { id:"vivid01", name:"비비드", kind:"cube", size:33, builtin:"VIVID01_LUT_DATA" };   // luts/vivid01.js (진한 빈티지 화보 느낌, 사용자 요청)
 function newFilter(over){
   var f = {
@@ -211,11 +211,11 @@ function defaultFilters(){
     // 색 버튼 목록(shownFilters)에는 안 나오게 끄고, 인스탁스 고르기(looks)에서 "흑백" 으로 씁니다
     newFilter({id:"plainbw", name:"일반 흑백", enabled:false, saturate:0, smooth:48, detail:74}),
     // 새 색감 5개 — 피부 보정은 흑백(mono)과 같게(사용자 요청 2026-11-30)
-    newFilter({id:"flash",  name:"flash",     smooth:48, detail:74, lut:lut1130("flash","flash","LUT_FLASH"), lutAmount:100}),
+    newFilter({id:"flash",  name:"flash",     enabled:false, smooth:48, detail:74, lut:lut1130("flash","flash","LUT_FLASH"), lutAmount:100}),
     newFilter({id:"lowbw",  name:"로우흑백",  smooth:48, detail:74, lut:lut1130("lowbw","로우흑백","LUT_LOWBW"), lutAmount:100}),
-    newFilter({id:"vintbw", name:"빈티지흑백", smooth:48, detail:74, lut:lut1130("vintbw","빈티지흑백","LUT_VINTBW"), lutAmount:100}),
+    newFilter({id:"vintbw", name:"빈티지흑백", enabled:false, smooth:48, detail:74, lut:lut1130("vintbw","빈티지흑백","LUT_VINTBW"), lutAmount:100}),
     newFilter({id:"cinema", name:"시네마",    smooth:48, detail:74, lut:lut1130("cinema","시네마","LUT_CINEMA"), lutAmount:100}),
-    newFilter({id:"summer", name:"썸머",      smooth:48, detail:74, lut:lut1130("summer","썸머","LUT_SUMMER"), lutAmount:100})
+    newFilter({id:"summer", name:"썸머",      enabled:false, smooth:48, detail:74, lut:lut1130("summer","썸머","LUT_SUMMER"), lutAmount:100})
   ];
 }
 var BLEND_MODES = [
@@ -446,7 +446,13 @@ function migrate(cfg){
       return (i < 0 ? 99 : i) - (j < 0 ? 99 : j);
     });
     if (cfg.filter === "vivid" || cfg.filter === "plainbw") cfg.filter = "none";
-    (cfg.layouts || []).forEach(function(l){ if (l.looks) l.looks = LOOK7(); });
+    (cfg.layouts || []).forEach(function(l){ if (l.looks) l.looks = LOOKS(); });
+  }
+  // flash·빈티지흑백·썸머를 뺐습니다(사용자 요청 2026-11-30). 끄고, 고르기 목록을 원본 · 기본흑백 · 로우흑백 · 시네마로. 한 번만
+  if (cfg.version < 40 && Array.isArray(cfg.filters)){
+    cfg.filters.forEach(function(f){ if (f.id === "flash" || f.id === "vintbw" || f.id === "summer") f.enabled = false; });
+    if (cfg.filter === "flash" || cfg.filter === "vintbw" || cfg.filter === "summer") cfg.filter = "none";
+    (cfg.layouts || []).forEach(function(l){ if (l.looks) l.looks = LOOKS(); });
   }
   // "원본"(none)은 늘 손대지 않은 사진이고 보정 목록 맨 앞입니다. PC 에서 원본이 빠지거나 값이 바뀌어
   // 원본·인스탁스가 흑백으로 나온 적이 있습니다(2026-11-26, 사용자 요청). 켤 때마다 기본값으로 되돌립니다. 다른 보정은 그대로 둡니다
@@ -455,7 +461,7 @@ function migrate(cfg){
     if (nIdx >= 0) cfg.filters.splice(nIdx, 1);
     cfg.filters.unshift(defaultFilters()[0]);
   }
-  if (cfg.version >= 8){ cfg.version = 39; return cfg; }
+  if (cfg.version >= 8){ cfg.version = 40; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
