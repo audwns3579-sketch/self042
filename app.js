@@ -1789,7 +1789,7 @@ function waitRelease(n, total){
   var v=$("video"), t=document.createElement("canvas"); t.width=64; t.height=36;
   var tc=t.getContext("2d", { willReadFrequently:true });
   $("shootHint").textContent = "릴리즈를 눌러 주세요";
-  $("shootCount").textContent = n+" / "+total; $("shootCut").hidden = false;
+  $("shootCount").textContent = (n-1)+" / "+total; $("shootCut").hidden = false;   // 찍은 장 수(0부터, 사용자 요청 2026-11-30)
   return new Promise(function(resolve){
     var dark=false, darkAt=0, stillFrom=0, prev=null;
     (function tick(){
@@ -1918,13 +1918,15 @@ function runSession(){
     return waitRelease(i+1, total).then(function(c){
       if (S.cancelled || S.enough) return;
       if (!c){ $("cancelBtn").click(); say("카메라 화면을 읽지 못했습니다. 처음부터 다시 해 주세요.", 8000); return; }   // 뒤로가기가 없어도 갇히지 않게 첫 화면으로
-      S.shots.push(c); ticks(S.shots.length,total);
+      S.shots.push(c); ticks(S.shots.length,total); $("shootCount").textContent = S.shots.length+" / "+total;   // 찍자마자 숫자를 올립니다
       if (TETHER.on){ TETHER.queue.push(S.shots.length-1); tetherAssign(); }
       // 방금 찍은 사진을 오른쪽 아래 PREVIEW 에 칸 모양으로(하루필름처럼, 사용자 요청)
       var pv=$("shootPvC"), s0=L.slots[0] || {w:1,h:1}; pv.width=720; pv.height=Math.round(720*s0.h/s0.w);
       drawCover(pv.getContext("2d"), c, 0, 0, pv.width, pv.height); $("shootPv").hidden=false;
       // "다 찍었어요"는 띄우지 않습니다. 정해진 장 수를 다 찍으면 저절로 고르기로 갑니다(사용자 요청)
-      return flash().then(function(){ return wait(700); }).then(function(){ return next(i+1); });
+      // 번쩍임은 기다리지 않고 바로 다음 릴리즈를 봅니다. 예전엔 0.78초 쉬는 동안 누른 컷을 놓쳤습니다(사용자 요청 2026-11-30).
+      // 같은 사진을 두 번 세지 않습니다(다음 컷은 화면이 다시 검게 깜빡여야 잡힘)
+      flash(); return next(i+1);
     });
   }
   return next(0).then(tetherFinish).then(function(){
