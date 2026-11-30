@@ -718,7 +718,8 @@ function lookOf(L){ return (L && L.look) ? filterById(L.look) : null; }
 var COLOR_PICK = ["film8", "pol6v", "pol6h", "bw3", "wl1", "wl2", "wp1", "wp2"];
 function syncLook(){
   var L = enabledLayouts()[cur], look = lookOf(L), pick = !look && !!L && COLOR_PICK.indexOf(L.id) >= 0;
-  $("filters").hidden = !pick; $("step3Title").hidden = !pick;
+  // 색 버튼은 카메라를 켠 뒤 색 고르기 화면(colorBox)에 있어서 여기서는 늘 숨깁니다(사용자 요청 2026-11-30)
+  $("filters").hidden = true; $("step3Title").hidden = true;
   $("step3Title").textContent = "색을 골라주세요";
   var choices = (L && L.looks) || shownFilters();
   buildChips($("filters"), choices, CFG.filter, false);
@@ -847,6 +848,8 @@ function showStep(n){
   $("startBtn").hidden = step !== 3;
   $("shotNote").hidden = step !== 3;
   document.querySelector("#setup .setup-head").hidden = step > 1;   // SELF PHOTO BOOTH · STUDIO 042 는 첫 화면(0·1단계)에만(사용자 요청)
+  // 색을 고르는 프레임은 3단계에 고를 것이 없어 바로 카메라를 켭니다(색은 카메라 화면에서). 손님이 누른 클릭 안에서 불러야 폴더 권한 묻기가 됩니다
+  if (step === 3 && colorPick() && $("fcBox").hidden && !setupEl.hidden) $("startBtn").click();
 }
 $("backBtn").addEventListener("click", function(){ showStep(STEPS[STEPS.indexOf(step)-1]); });
 /* 첫 화면(대기 화면)은 가로·세로 고르기입니다(사용자 요청). 맥에서 실시간으로 받는 중이면 카드를 누르는 순간 그 방향으로
@@ -2625,9 +2628,9 @@ $("startBtn").addEventListener("click", function(){
   // 카메라가 켜지면 바로 릴리즈 촬영을 기다립니다(촬영 시작 버튼 없이, 사용자 요청).
   // 켜지는 동안 촬영 시작·카메라 전환 버튼이 잠깐 보이지 않게 숨기고 안내만 띄웁니다(사용자 요청).
   readyMode(false); $("shootHint").textContent = "카메라를 켜는 중입니다";
-  beautyReset(); beautyMode(false); clearShootPv();   // 앞 손님의 마지막 사진이 뷰티 화면에 남아 보이지 않게(사용자 요청)
+  beautyReset(); colorMode(false); beautyMode(false); clearShootPv();   // 앞 손님의 마지막 사진이 뷰티 화면에 남아 보이지 않게(사용자 요청)
   openCamera()
-    .then(function(){ readyMode(false); beautyMode(true); })   // 카메라가 켜지면 먼저 뷰티를 고르고 "촬영 시작"(사용자 요청)
+    .then(function(){ readyMode(false); if (colorPick()) colorMode(true); else beautyMode(true); })   // 카메라가 켜지면 색 → 뷰티 → "촬영 시작"(사용자 요청)
     .catch(function(err){ stopShootTimer(); say(cameraError(err),0); releaseAwake(); show(setupEl); });
 });
 function startShooting(){
@@ -2661,14 +2664,34 @@ function beautyMode(on){
     B[k]=Number(e.target.value); $("bto_"+k).textContent=e.target.value;
   });
   $("beautyReset").addEventListener("click", beautyReset);
-  // 뷰티 화면 "뒤로": 고른 프레임·색을 그대로 두고 색 고르기 화면으로(사용자 요청)
+  // 뷰티 화면 "뒤로": 고른 프레임·색을 그대로 두고 색 고르기 화면으로(사용자 요청). 색 고르기가 카메라 화면이면 카메라를 켠 채 돌아갑니다
   $("beautyBack").addEventListener("click", function(){
+    if (colorPick()){ beautyMode(false); colorMode(true); return; }
     var f=CFG.filter, fc=frameColorId;
     $("cancelBtn").click();   // 카메라·시계를 끄고 첫 화면으로 가는 것까지 같습니다
     frameColorId=fc; CFG.filter=f; pressOnly($("filters"), f); applyPreviewFilter(); buildFramePick(); showStep(3);
   });
   $("beautyGo").addEventListener("click", startShooting);
 })();
+/* ── 색 고르기 — 카메라를 켠 뒤 왼쪽 세로 버튼으로 고르면 가운데 라이브뷰(startLive 의 activeFilter)에 바로 입혀집니다(사용자 요청 2026-11-30).
+   "다음"(또는 2분)이면 뷰티로, "뒤로"면 카메라를 끄고 첫 화면으로 갑니다. 카메라 8컷처럼 색을 안 고르는 프레임은 바로 뷰티입니다 */
+function colorPick(){ var L = enabledLayouts()[cur]; return !!L && !lookOf(L) && COLOR_PICK.indexOf(L.id) >= 0; }
+function colorNext(){ colorMode(false); beautyMode(true); }
+function colorMode(on){
+  $("colorBox").hidden = !on; $("colorGo").hidden = !on;
+  if (!on) return;
+  $("beautyBox").hidden = true; $("beautyGo").hidden = true; $("cancelBtn").hidden = true;
+  document.querySelector("#shoot .shoot-l").hidden = true;
+  var L = enabledLayouts()[cur];
+  buildChips($("liveLooks"), (L && L.looks) || shownFilters(), CFG.filter, false);
+  stopShootTimer(); S.stopShootTimer = countdown($("shootTimer"), colorNext);
+}
+$("liveLooks").addEventListener("click", function(e){
+  var b=e.target.closest(".chip"); if(!b) return;
+  CFG.filter=b.dataset.v; pressOnly($("liveLooks"), CFG.filter); saveConfig(); applyPreviewFilter();
+});
+$("colorGo").addEventListener("click", colorNext);
+$("colorBack").addEventListener("click", function(){ colorMode(false); $("cancelBtn").click(); });
 var BFACE_LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 var BFACE_MODEL = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
 var bDet = null, bDetP = null;
