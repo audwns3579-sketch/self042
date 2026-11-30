@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 37,
+    version: 38,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -183,6 +183,7 @@ function defaultConfig(){
    smooth = 피부 보정, tint = 색감 덧씌우기, fade = 먹색 띄우기 */
 /* builtin: 앱에 들어 있는 표(값은 따로 받은 파일의 전역 변수, 예: luts/bw05.js 의 BW05_LUT_DATA). 설정에는 이름만 저장해 가볍게 둡니다 */
 var BW05_LUT = { id:"bw05", name:"흑백 05", kind:"cube", size:33, builtin:"BW05_LUT_DATA" };
+var BWG_LUT = { id:"bwgreen", name:"흑백 녹색 필터", kind:"cube", size:33, builtin:"BWG_LUT_DATA" };   // luts/bwgreen.js
 var VIVID_LUT = { id:"vivid01", name:"비비드", kind:"cube", size:33, builtin:"VIVID01_LUT_DATA" };   // luts/vivid01.js (진한 빈티지 화보 느낌, 사용자 요청)
 function newFilter(over){
   var f = {
@@ -197,9 +198,9 @@ function newFilter(over){
 function defaultFilters(){
   return [
     newFilter({id:"none",   name:"원본"}),
-    // 흑백 = 차가운 셀레늄(입자·푸른빛 그림자, reelBwInto). 릴스 부스 흑백은 얼굴이 날아가 2026-11-29 바꿨습니다(사용자 요청).
+    // 흑백 = 포토샵 Camera Raw "흑백 녹색 필터 v2" 표(luts/bwgreen.js). 셀레늄 흑백(reelBwInto)이 안 예뻐서 2026-11-30 바꿨습니다(사용자 요청).
     // 인생네컷·폴라로이드·흑백 3컷 색 고르기에서 원본 바로 옆
-    newFilter({id:"mono",   name:"흑백",     smooth:48, detail:74, reelbw:true}),
+    newFilter({id:"mono",   name:"흑백",     smooth:48, detail:74, lut:BWG_LUT, lutAmount:100}),
     // 비비드 = 진한 빈티지 화보(주황빛 빨강, 깊은 파랑, 황금빛 피부, 강한 대비). 색은 표(luts/vivid01.js)가 정합니다(사용자 요청, 2026-11-26)
     newFilter({id:"vivid",  name:"비비드",   lut:VIVID_LUT, lutAmount:100}),
     // 일반 흑백 = 색만 빼는 흑백(인스탁스 와이드 전용). 릴스 흑백(mono)은 피부를 하얗게 띄워 인스탁스에서 얼굴이 날아갔습니다(사용자 요청, 2026-11-26).
@@ -415,6 +416,15 @@ function migrate(cfg){
     if (!cfg.filters.some(function(f){ return f.id === "plainbw"; })) cfg.filters.push(defaultFilters()[3]);
     (cfg.layouts || []).forEach(function(l){ if (l.instax) l.looks = [ {id:"none", name:"원본"}, {id:"plainbw", name:"흑백"}, {id:"vivid", name:"비비드"} ]; });
   }
+  // 흑백을 포토샵 "흑백 녹색 필터 v2" 표로 바꿨습니다(사용자 요청 2026-11-30). 저장된 흑백도 한 번 바꿉니다
+  if (cfg.version < 38 && Array.isArray(cfg.filters)){
+    cfg.filters.forEach(function(f){
+      if (f.id !== "mono") return;
+      delete f.reelbw; f.lut = BWG_LUT; f.lutAmount = 100;
+      f.brightness = 100; f.contrast = 100; f.saturate = 100; f.sepia = 0; f.hue = 0; f.fade = 0; f.vignette = 0;
+      if (f.tint) f.tint.amount = 0;
+    });
+  }
   // "원본"(none)은 늘 손대지 않은 사진이고 보정 목록 맨 앞입니다. PC 에서 원본이 빠지거나 값이 바뀌어
   // 원본·인스탁스가 흑백으로 나온 적이 있습니다(2026-11-26, 사용자 요청). 켤 때마다 기본값으로 되돌립니다. 다른 보정은 그대로 둡니다
   if (Array.isArray(cfg.filters) && cfg.filters.length){
@@ -422,7 +432,7 @@ function migrate(cfg){
     if (nIdx >= 0) cfg.filters.splice(nIdx, 1);
     cfg.filters.unshift(defaultFilters()[0]);
   }
-  if (cfg.version >= 8){ cfg.version = 37; return cfg; }
+  if (cfg.version >= 8){ cfg.version = 38; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
