@@ -3071,8 +3071,8 @@ $("motionBtns").addEventListener("click", function(e){
   renderPrint(L, shots).then(function(blob){ openPrintMotion(L, blob, null, true); });   // 보기: 끝나면 관리자 화면으로
 });
 /* 장수 고르기와 가격(사용자 요청). 앱은 돈을 받지 않고 보여주기만 합니다. 인스탁스는 1장만 뽑습니다. */
-/* 첫 장 값: 인생네컷 15,000 · 인스탁스 와이드 10,000 · 나머지 12,000 (사용자 요청 2026-11-29). 저장된 설정에 없는 값이라 프레임 id 로 고릅니다 */
-var PRICE = 12000, PRICE_FILM8 = 15000, PRICE_INSTAX = 10000, ADD_PRICE = 2000, MAX_COPIES = 5;   // 추가 한 장 값은 모두 같음
+/* 첫 장 값: 인생네컷 12,000 · 나머지(인스탁스 와이드 포함) 10,000 (사용자 요청 2026-11-30). 저장된 설정에 없는 값이라 프레임 id 로 고릅니다 */
+var PRICE = 10000, PRICE_FILM8 = 12000, PRICE_INSTAX = 10000, ADD_PRICE = 2000, MAX_COPIES = 5;   // 추가 한 장 값은 모두 같음
 function copies(){ return instaxOn() ? 1 : S.copies || 1; }
 function firstPrice(){ var L = enabledLayouts()[cur]; return instaxOn() ? PRICE_INSTAX : (L && L.id === "film8") ? PRICE_FILM8 : PRICE; }
 function priceOf(n){ return firstPrice() + ADD_PRICE*(n-1); }
