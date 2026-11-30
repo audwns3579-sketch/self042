@@ -2513,6 +2513,9 @@ function adjPreview(){
 function openSticker(blob, origs){
   K.blob=blob; K.origs=origs; K.busy=false; clearStickers();
   K.adj=adjZero(); syncAdjSliders();
+  // 인스탁스는 조정(노출·대비·채도·그레인)을 빼고 스티커만 씁니다(사용자 요청 2026-11-30). 조정값은 0 이라 사진은 그대로입니다
+  $("adjPane").hidden = instaxOn();
+  $("stkTitle").textContent = instaxOn() ? "스티커로 꾸며 보세요" : "스티커와 조정으로 꾸며 보세요";
   if (K.url) URL.revokeObjectURL(K.url);
   K.url=URL.createObjectURL(blob);
   $("stkImg").src=K.url;

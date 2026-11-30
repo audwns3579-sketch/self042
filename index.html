@@ -342,6 +342,7 @@ body[data-theme=light] .stk-btn{border-color:#D5D8DE;box-shadow:0 6px 14px rgba(
 #stkPane{display:flex;flex-direction:column;gap:12px}
 /* 조정·뷰티 막대 — 터치 모니터에서 작아 1.5배로 키움(사용자 요청, 견본 A): 칸 400, 글씨 22, 줄 12, 손잡이 40 */
 .adj-side{display:flex;flex-direction:column;gap:20px;width:min(400px,90vw)}
+.adj-side[hidden]{display:none}
 .adj-head{display:flex;align-items:center;justify-content:space-between}
 .adj-head h3{margin:0;font-size:28px;color:var(--fg)}
 #adjReset{font-size:17px;padding:0 18px;min-height:46px}
@@ -662,7 +663,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;
 <section class="screen" id="sticker" hidden>
   <!-- 남은 시간은 제목 바로 위, 고르기 화면과 같은 한 줄 모양(사용자 요청). countdown 이 b·.bar i 를 씁니다 -->
   <p class="pick-timer" id="stkTimer"><small>남은 시간</small> <b>2:00</b><span class="bar"><i></i></span></p>
-  <h2 class="ask">스티커와 조정으로 꾸며 보세요</h2>
+  <h2 class="ask" id="stkTitle">스티커와 조정으로 꾸며 보세요</h2>
   <div class="stk-body">
     <!-- 조정(노출·대비·채도·그레인)은 사진 왼쪽에 늘 보이게. "처음 값으로"는 막대 밑에서 잘못 눌려 제목 옆 작은 버튼으로(사용자 요청) -->
     <div class="adj-side" id="adjPane">
