@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 40,
+    version: 41,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -184,9 +184,8 @@ function defaultConfig(){
 /* builtin: 앱에 들어 있는 표(값은 따로 받은 파일의 전역 변수, 예: luts/bw05.js 의 BW05_LUT_DATA). 설정에는 이름만 저장해 가볍게 둡니다 */
 var BW05_LUT = { id:"bw05", name:"흑백 05", kind:"cube", size:33, builtin:"BW05_LUT_DATA" };
 var BWG_LUT = { id:"bwgreen", name:"흑백 녹색 필터", kind:"cube", size:33, builtin:"BWG_LUT_DATA" };   // luts/bwgreen.js
-// 사용자가 포토샵에서 고른 색감(2026-11-30, luts/looks1130.js). 색 고르기: 원본 · 기본흑백 · 로우흑백 · 시네마. flash·빈티지흑백·썸머는 같은 날 뺐습니다(사용자 요청, 표는 남김)
-function lut1130(id, name, v){ return { id:id, name:name, kind:"cube", size:33, builtin:v }; }
-function LOOKS(){ return [ {id:"none", name:"원본"}, {id:"mono", name:"기본흑백"}, {id:"lowbw", name:"로우흑백"}, {id:"cinema", name:"시네마"} ]; }
+// 색 고르기: 원본 · 기본흑백 · 비비드(설정에서 끄고 켬, 꺼 두면 안 보입니다). 로우흑백·시네마·flash·빈티지흑백·썸머는 2026-12-02 에 지웠습니다(사용자 요청)
+function LOOKS(){ return [ {id:"none", name:"원본"}, {id:"mono", name:"기본흑백"}, {id:"vivid", name:"비비드"} ]; }
 var VIVID_LUT = { id:"vivid01", name:"비비드", kind:"cube", size:33, builtin:"VIVID01_LUT_DATA" };   // luts/vivid01.js (진한 빈티지 화보 느낌, 사용자 요청)
 function newFilter(over){
   var f = {
@@ -205,17 +204,11 @@ function defaultFilters(){
     // 인생네컷·폴라로이드·흑백 3컷 색 고르기에서 원본 바로 옆
     newFilter({id:"mono",   name:"기본흑백", smooth:48, detail:74, lut:BWG_LUT, lutAmount:100}),
     // 비비드 = 진한 빈티지 화보(주황빛 빨강, 깊은 파랑, 황금빛 피부, 강한 대비). 색은 표(luts/vivid01.js)가 정합니다(사용자 요청, 2026-11-26)
-    // 비비드는 2026-11-30 새 색감으로 바꾸며 껐습니다(사용자 요청). 옛 설정을 고치는 migrate 가 순서(1·2·3번)를 쓰니 자리는 그대로 둡니다
-    newFilter({id:"vivid",  name:"비비드",   enabled:false, lut:VIVID_LUT, lutAmount:100}),
+    // 비비드는 관리자 보정 목록에서 "손님이 고르는 보정으로 보이기"를 끄고 켭니다(사용자 요청, 2026-12-02). 옛 설정을 고치는 migrate 가 순서(1·2·3번)를 쓰니 자리는 그대로 둡니다
+    newFilter({id:"vivid",  name:"비비드",   lut:VIVID_LUT, lutAmount:100}),
     // 일반 흑백 = 색만 빼는 흑백(인스탁스 와이드 전용). 릴스 흑백(mono)은 피부를 하얗게 띄워 인스탁스에서 얼굴이 날아갔습니다(사용자 요청, 2026-11-26).
     // 색 버튼 목록(shownFilters)에는 안 나오게 끄고, 인스탁스 고르기(looks)에서 "흑백" 으로 씁니다
-    newFilter({id:"plainbw", name:"일반 흑백", enabled:false, saturate:0, smooth:48, detail:74}),
-    // 새 색감 5개 — 피부 보정은 흑백(mono)과 같게(사용자 요청 2026-11-30)
-    newFilter({id:"flash",  name:"flash",     enabled:false, smooth:48, detail:74, lut:lut1130("flash","flash","LUT_FLASH"), lutAmount:100}),
-    newFilter({id:"lowbw",  name:"로우흑백",  smooth:48, detail:74, lut:lut1130("lowbw","로우흑백","LUT_LOWBW"), lutAmount:100}),
-    newFilter({id:"vintbw", name:"빈티지흑백", enabled:false, smooth:48, detail:74, lut:lut1130("vintbw","빈티지흑백","LUT_VINTBW"), lutAmount:100}),
-    newFilter({id:"cinema", name:"시네마",    smooth:48, detail:74, lut:lut1130("cinema","시네마","LUT_CINEMA"), lutAmount:100}),
-    newFilter({id:"summer", name:"썸머",      enabled:false, smooth:48, detail:74, lut:lut1130("summer","썸머","LUT_SUMMER"), lutAmount:100})
+    newFilter({id:"plainbw", name:"일반 흑백", enabled:false, saturate:0, smooth:48, detail:74})
   ];
 }
 var BLEND_MODES = [
@@ -461,7 +454,15 @@ function migrate(cfg){
     if (nIdx >= 0) cfg.filters.splice(nIdx, 1);
     cfg.filters.unshift(defaultFilters()[0]);
   }
-  if (cfg.version >= 8){ cfg.version = 40; return cfg; }
+  // 색감을 원본 · 기본흑백 · 비비드로 줄였습니다(사용자 요청 2026-12-02). 지운 5개를 설정에서 빼고, 비비드는 켜 둡니다(설정에서 끌 수 있음). 한 번만
+  if (cfg.version < 41 && Array.isArray(cfg.filters)){
+    var gone = ["flash", "lowbw", "vintbw", "cinema", "summer"];
+    cfg.filters = cfg.filters.filter(function(f){ return gone.indexOf(f.id) < 0; });
+    cfg.filters.forEach(function(f){ if (f.id === "vivid") f.enabled = true; });
+    if (gone.indexOf(cfg.filter) >= 0) cfg.filter = "none";
+    (cfg.layouts || []).forEach(function(l){ if (l.looks) l.looks = LOOKS(); if (gone.indexOf(l.look) >= 0) delete l.look; });
+  }
+  if (cfg.version >= 8){ cfg.version = 41; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -743,14 +744,15 @@ function buildModes(){
    손님이 보정을 따로 고르지 않도록 3단계의 보정 버튼을 숨깁니다. */
 function lookOf(L){ return (L && L.look) ? filterById(L.look) : null; }
 /* "색을 골라주세요"(보정 버튼)는 인생네컷·폴라로이드 6컷·흑백 3컷·인스탁스 와이드에만 보입니다(사용자 요청). 카메라 8컷은 첫 번째 보정(원본).
-   L.looks 가 있으면(흑백 3컷·인스탁스: 원본·흑백) 그 버튼만 보여줍니다 */
+   L.looks 가 있으면(흑백 3컷·인스탁스) 그 목록에서 설정에서 켜 둔 보정만 보여줍니다 */
 var COLOR_PICK = ["film8", "pol6v", "pol6h", "bw3", "wl1", "wl2", "wp1", "wp2"];
+function looksOf(L){ return (L && L.looks) ? L.looks.filter(function(l){ return filterById(l.id).enabled; }) : shownFilters(); }
 function syncLook(){
   var L = enabledLayouts()[cur], look = lookOf(L), pick = !look && !!L && COLOR_PICK.indexOf(L.id) >= 0;
   // 색 버튼은 카메라를 켠 뒤 색 고르기 화면(colorBox)에 있어서 여기서는 늘 숨깁니다(사용자 요청 2026-11-30)
   $("filters").hidden = true; $("step3Title").hidden = true;
   $("step3Title").textContent = "색을 골라주세요";
-  var choices = (L && L.looks) || shownFilters();
+  var choices = looksOf(L);
   buildChips($("filters"), choices, CFG.filter, false);
   // 필름이 없는 인화 방식으로 돌아오면, 앞 카메라의 숨긴 필름이 남지 않게 보이는 보정으로 돌립니다
   var id = look ? look.id
@@ -2717,7 +2719,7 @@ function colorMode(on){
   $("beautyBox").hidden = true; $("beautyGo").hidden = true; $("cancelBtn").hidden = true;
   document.querySelector("#shoot .shoot-l").hidden = true;
   var L = enabledLayouts()[cur];
-  buildChips($("liveLooks"), (L && L.looks) || shownFilters(), CFG.filter, false);
+  buildChips($("liveLooks"), looksOf(L), CFG.filter, false);
   stopShootTimer(); S.stopShootTimer = countdown($("shootTimer"), colorNext);
 }
 $("liveLooks").addEventListener("click", function(e){
