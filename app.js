@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 45,
+    version: 46,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -108,8 +108,8 @@ function defaultConfig(){
         slots: [
           {x:72,  y:623,  w:888, h:1398, shot:0, r:38},
           {x:994, y:623,  w:434, h:288,  shot:1, r:26},
-          {x:994, y:958,  w:434, h:287,  shot:2, r:26},
-          {x:994, y:1293, w:434, h:287,  shot:3, r:26}
+          {x:994, y:1051, w:434, h:287,  shot:2, r:26},   // 오른쪽 3칸 사이를 띄움(사용자 요청 2026-12-02, 예전 958·1293)
+          {x:994, y:1478, w:434, h:287,  shot:3, r:26}
         ],
         texts: []
       },
@@ -131,7 +131,7 @@ function defaultConfig(){
           {x:68,  y:565,  w:1364, h:813, shot:0},
           {x:533, y:1441, w:434,  h:283, shot:1},
           {x:533, y:1780, w:434,  h:223, shot:2},
-          {x:997, y:1634, w:435,  h:226, shot:3}
+          {x:997, y:1676, w:435,  h:227, shot:3}   // 회색 신문지·또렷한 글씨로 바꾸며 내려감(사용자 요청 2026-12-02, 예전 1634·226)
         ],
         texts: []
       }
@@ -465,7 +465,12 @@ function migrate(cfg){
     if (l.id !== "bw3" || !l.looks) return;
     l.looks = l.looks.filter(function(k){ return k.id === "mono"; }).concat(l.looks.filter(function(k){ return k.id !== "mono"; }));
   });
-  if (cfg.version >= 8){ cfg.version = 45; return cfg; }
+  // 매거진 스트리트 오른쪽 칸 간격, 신문 회색 종이로 프레임 그림과 칸 자리를 바꿨습니다(사용자 요청 2026-12-02). 저장된 칸 자리를 새 값으로. 한 번만
+  if (cfg.version < 46) (cfg.layouts || []).forEach(function(l){
+    if (l.id !== "magA" && l.id !== "magC") return;
+    defaultConfig().layouts.forEach(function(d){ if (d.id === l.id) l.slots = d.slots; });
+  });
+  if (cfg.version >= 8){ cfg.version = 46; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
