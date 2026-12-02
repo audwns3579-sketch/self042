@@ -2456,20 +2456,64 @@ function buildStickerPal(){
   });
 })();
 /* ── 조정: 노출·대비·채도·그레인(인스타 편집처럼, 사용자 요청) ──
-   사진 칸에만 입히고(프레임 띠·글씨는 그대로), 스티커는 그 위에 붙습니다. 그레인 무늬는 늘 같게(씨앗 7) 만들어 막대를 움직여도 깜빡이지 않습니다. */
+   사진 칸에만 입히고(프레임 띠·글씨는 그대로), 스티커는 그 위에 붙습니다. 그레인 무늬는 늘 같게(씨앗 7) 만들어 막대를 움직여도 깜빡이지 않습니다.
+   노출은 얼굴 둘레(타원, 가장자리 흐림)에만 들어갑니다(사용자 요청 2026-12-02). 얼굴은 뷰티의 얼굴 찾기로 칸마다 찾고,
+   못 찾은 칸은 노출이 안 바뀝니다. 대비·채도·그레인은 칸 전체입니다. */
 var ADJ = [ {k:"exp", n:"노출", min:-50, max:50}, {k:"con", n:"대비", min:-50, max:50}, {k:"sat", n:"채도", min:-100, max:50}, {k:"grain", n:"그레인", min:0, max:100} ];
 function adjZero(){ return { exp:0, con:0, sat:0, grain:0 }; }
 function adjOn(a){ return !!a && (a.exp || a.con || a.sat || a.grain); }
-var adjGrain = null;
+var adjGrain = null, adjFaceCache = { blob:null, faces:null };
+/* 칸마다 얼굴 타원 [{x,y,rx,ry,a}](인화 픽셀). 같은 사진은 한 번만 찾습니다(막대를 움직일 때마다 다시 찾지 않음) */
+function adjFaces(blob, bm, L){
+  if (adjFaceCache.blob === blob) return Promise.resolve(adjFaceCache.faces);
+  return Promise.resolve(beautyDetector()).then(function(){
+    var out=[];
+    L.slots.forEach(function(sl){
+      var cv=document.createElement("canvas"); cv.width=sl.w; cv.height=sl.h;
+      cv.getContext("2d").drawImage(bm, sl.x, sl.y, sl.w, sl.h, 0, 0, sl.w, sl.h);
+      beautyFaces(cv).forEach(function(f){
+        var e1x=f.e1.x*sl.w, e1y=f.e1.y*sl.h, e2x=f.e2.x*sl.w, e2y=f.e2.y*sl.h;
+        var d=Math.hypot(e2x-e1x, e2y-e1y); if (d<4) return;
+        // 가운데는 코, 가로 = 눈 사이 2.6배, 세로 3.4배, 눈 기울기만큼 돌림
+        out.push({ sl:sl, x:sl.x+f.n.x*sl.w, y:sl.y+f.n.y*sl.h, rx:d*1.3, ry:d*1.7, a:Math.atan2(e2y-e1y, e2x-e1x) });
+      });
+      free(cv);
+    });
+    adjFaceCache = { blob:blob, faces:out };
+    return out;
+  });
+}
 function applyAdjust(blob, a, L){
   if (!adjOn(a) || !L) return Promise.resolve(blob);
   return createImageBitmap(blob).then(function(bm){
+    return (a.exp ? adjFaces(blob, bm, L) : Promise.resolve([])).then(function(faces){ return adjDraw(bm, a, L, faces); });
+  });
+}
+function adjDraw(bm, a, L, faces){
     var W=bm.width, H=bm.height, c=document.createElement("canvas"), t=document.createElement("canvas");
     c.width=t.width=W; c.height=t.height=H;
     var x=c.getContext("2d"), y=t.getContext("2d");
     x.drawImage(bm,0,0);
-    y.filter="brightness("+(1+a.exp/100)+") contrast("+(1+a.con/100)+") saturate("+(1+a.sat/100)+")";
+    y.filter="contrast("+(1+a.con/100)+") saturate("+(1+a.sat/100)+")";
     y.drawImage(bm,0,0); y.filter="none"; bm.close();
+    if (a.exp && faces.length){
+      // 밝기를 바꾼 그림을 얼굴 타원 모양(가운데 진하고 바깥으로 흐려짐)으로만 남겨 위에 얹습니다
+      var f=document.createElement("canvas"); f.width=W; f.height=H;
+      var fx=f.getContext("2d");
+      faces.forEach(function(o){
+        fx.save();
+        fx.beginPath(); fx.rect(o.sl.x, o.sl.y, o.sl.w, o.sl.h); fx.clip();   // 옆 칸으로 번지지 않게
+        fx.translate(o.x, o.y); fx.rotate(o.a); fx.scale(o.rx, o.ry);
+        var g=fx.createRadialGradient(0,0,0,0,0,1);
+        g.addColorStop(0,"rgba(0,0,0,1)"); g.addColorStop(0.55,"rgba(0,0,0,1)"); g.addColorStop(1,"rgba(0,0,0,0)");
+        fx.fillStyle=g; fx.beginPath(); fx.arc(0,0,1,0,Math.PI*2); fx.fill();
+        fx.restore();
+      });
+      fx.globalCompositeOperation="source-in";
+      fx.filter="brightness("+(1+a.exp/100)+")"; fx.drawImage(t,0,0); fx.filter="none";
+      fx.globalCompositeOperation="source-over";
+      y.drawImage(f,0,0); free(f);
+    }
     if (a.grain){
       if (!adjGrain){
         adjGrain=document.createElement("canvas"); adjGrain.width=adjGrain.height=256;
@@ -2489,7 +2533,6 @@ function applyAdjust(blob, a, L){
     });
     free(t);
     return new Promise(function(res){ c.toBlob(function(b){ free(c); res(b); }, "image/jpeg", 0.95); });
-  });
 }
 (function(){
   $("adjSliders").innerHTML = ADJ.map(function(q){
@@ -2527,7 +2570,7 @@ function openSticker(blob, origs){
   $("stkImg").src=K.url;
   show(stickerEl);
   if (K.stop) K.stop();
-  K.stop=countdown($("stkTimer"), function(){ K.stop=null; finishSticker(); });   // 시간이 끝나면 붙인 그대로 완성
+  K.stop=countdown($("stkTimer"), function(){ K.stop=null; finishSticker(); }, LONG_LIMIT);   // 시간이 끝나면 붙인 그대로 완성
 }
 function clearStickers(){
   K.items.forEach(function(it){ it.el.remove(); });
@@ -2667,7 +2710,7 @@ $("startBtn").addEventListener("click", function(){
 });
 function startShooting(){
   beautyMode(false); readyMode(false);
-  stopShootTimer(); S.stopShootTimer = countdown($("shootTimer"), shootTimeUp);
+  stopShootTimer(); S.stopShootTimer = countdown($("shootTimer"), shootTimeUp, LONG_LIMIT);
   runSession().catch(function(){ readyMode(true); });
 }
 
@@ -2707,7 +2750,7 @@ function beautyMode(on){
   $("beautyGo").addEventListener("click", startShooting);
 })();
 /* ── 색 고르기 — 카메라를 켠 뒤 왼쪽 세로 버튼으로 고르면 가운데 라이브뷰(startLive 의 activeFilter)에 바로 입혀집니다(사용자 요청 2026-11-30).
-   "다음"(또는 2분)이면 뷰티로, "뒤로"면 카메라를 끄고 첫 화면으로 갑니다. 카메라 8컷처럼 색을 안 고르는 프레임은 바로 뷰티입니다 */
+   "다음"이면 뷰티로, "뒤로"면 카메라를 끄고 첫 화면으로 갑니다. 카메라 8컷처럼 색을 안 고르는 프레임은 바로 뷰티입니다 */
 function colorPick(){ var L = enabledLayouts()[cur]; return !!L && !lookOf(L) && COLOR_PICK.indexOf(L.id) >= 0; }
 function colorNext(){ colorMode(false); beautyMode(true); }
 function colorMode(on){
@@ -2717,7 +2760,7 @@ function colorMode(on){
   document.querySelector("#shoot .shoot-l").hidden = true;
   var L = enabledLayouts()[cur];
   buildChips($("liveLooks"), looksOf(L), CFG.filter, false);
-  stopShootTimer(); S.stopShootTimer = countdown($("shootTimer"), colorNext);
+  stopShootTimer();   // 색 고르기는 시간 없이 "다음"을 기다립니다(사용자 요청 2026-12-02)
 }
 $("liveLooks").addEventListener("click", function(e){
   var b=e.target.closest(".chip"); if(!b) return;
@@ -2822,16 +2865,17 @@ function beautyInto(cv, faces){
   ctx.putImageData(img,0,0);
 }
 
-/* ── 제한 시간 — 촬영·꾸미기 각각 2분(사용자 요청, 처음엔 3분) ──
-   box 안의 b 에 남은 시간(m:ss), .bar i 에 줄어드는 막대를 그리고, 0 이 되면 onEnd 를 한 번 부릅니다. 멈추는 함수를 돌려줍니다. */
-var TIME_LIMIT = 120;
-function countdown(box, onEnd){
-  var end = Date.now() + TIME_LIMIT*1000, t = null;
+/* ── 제한 시간 — 뷰티·고르기 2분, 촬영·스티커 3분(사용자 요청 2026-12-02), 색 고르기는 시간 없음 ──
+   box 안의 b 에 남은 시간(m:ss), .bar i 에 줄어드는 막대를 그리고, 0 이 되면 onEnd 를 한 번 부릅니다. 멈추는 함수를 돌려줍니다.
+   sec 를 안 주면 TIME_LIMIT(초)입니다. */
+var TIME_LIMIT = 120, LONG_LIMIT = 180;
+function countdown(box, onEnd, sec){
+  var lim = sec || TIME_LIMIT, end = Date.now() + lim*1000, t = null;
   box.hidden = false;
   (function tick(){
     var s = Math.max(0, Math.ceil((end - Date.now())/1000));
     box.querySelector("b").textContent = Math.floor(s/60)+":"+("0"+s%60).slice(-2);
-    box.querySelector(".bar i").style.width = (s/TIME_LIMIT*100)+"%";
+    box.querySelector(".bar i").style.width = (s/lim*100)+"%";
     box.classList.toggle("last", s <= 10);   // 마지막 10초는 빨간 숫자
     if (s <= 0){ t = null; onEnd(); return; }
     t = setTimeout(tick, 250);
