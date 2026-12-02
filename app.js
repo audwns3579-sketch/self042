@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 44,
+    version: 45,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -49,7 +49,7 @@ function defaultConfig(){
          가운데를 자르면 2.5×7 띠가 두 장 나옵니다. 색은 손님이 원본·흑백(다른 프레임과 같은 흑백 "mono") 중에 고릅니다(looks). */
       {
         id: "bw3", name: "흑백 3컷 띠", enabled: true, instax: false, style: "bw", shots: 8,
-        looks: LOOKS(),
+        looks: LOOKS().filter(function(k){ return k.id === "mono"; }).concat(LOOKS().filter(function(k){ return k.id !== "mono"; })),   // 기본흑백이 맨 앞·처음 선택(사용자 요청 2026-12-02)
         canvas: { w:1500, h:2100 },
         frame: null,
         slots: [
@@ -460,7 +460,12 @@ function migrate(cfg){
       });
     });
   }
-  if (cfg.version >= 8){ cfg.version = 44; return cfg; }
+  // 흑백 3컷 띠는 기본흑백이 맨 앞·처음 선택(사용자 요청 2026-12-02). 한 번만
+  if (cfg.version < 45) (cfg.layouts || []).forEach(function(l){
+    if (l.id !== "bw3" || !l.looks) return;
+    l.looks = l.looks.filter(function(k){ return k.id === "mono"; }).concat(l.looks.filter(function(k){ return k.id !== "mono"; }));
+  });
+  if (cfg.version >= 8){ cfg.version = 45; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
