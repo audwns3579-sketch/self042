@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 47,
+    version: 48,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -101,7 +101,9 @@ function defaultConfig(){
          사진 칸은 그림의 뚫린 자리(794 × 1112 견본 × 1500/794). 글자(Your Name Here·날짜 등)는 그림에 들어 있고 그대로 둡니다(사용자 요청 2026-12-02).
          스트리트·신문은 6장 찍고 4장, 커버는 4장 찍고 1장 고르기. 신문은 흑백 고정(look "mono"), 나머지는 색 고르기(사용자 요청).
          커버는 2026-12-02 팝 잡지 표지로 바꿨습니다(견본/매거진 프레임/cover_pop.html, 빨간 손글씨 Magazine·노란 THE BEST DAY·TODAY'S COVER STAR).
-         빨간 딱지의 날짜만 앱이 인화할 때 그날 날짜(26.12.02)로 그립니다(over 라 프레임 그림 위에 그림, 사용자 요청). */
+         빨간 딱지의 날짜만 앱이 인화할 때 그날 날짜(26.12.02)로 그립니다(over 라 프레임 그림 위에 그림, 사용자 요청).
+         제호 Magazine 은 따로 된 그림(underSrc, frames/magB_mast.png)이라 사진 바로 위에 그리고, 그 위에 사람만 오린 사진을 다시 그려
+         글씨가 사람 뒤로 갑니다(personCut, 사용자 요청 2026-12-02). 사람 찾는 도구를 못 받으면 글씨가 머리 위에 덮입니다. */
       {
         id: "magA", name: "매거진 스트리트", enabled: true, instax: false, style: "frame", bg: "#F2ECDC", shots: 6,
         looks: [{id:"film90", name:"90s 필름"}].concat(LOOKS()),
@@ -119,7 +121,7 @@ function defaultConfig(){
         id: "magB", name: "매거진 커버", enabled: true, instax: false, style: "frame", bg: "#111111", shots: 4,
         looks: [{id:"hwabo", name:"화보"}].concat(LOOKS()),
         canvas: { w:1500, h:2100 },
-        frame: null, frameSrc: "frames/magB.png",
+        frame: null, frameSrc: "frames/magB.png", underSrc: "frames/magB_mast.png",
         slots: [
           {x:0, y:0, w:1500, h:2100, shot:0}
         ],
@@ -476,7 +478,9 @@ function migrate(cfg){
   if (cfg.version < 47) (cfg.layouts || []).forEach(function(l){
     if (l.id === "magB") defaultConfig().layouts.forEach(function(d){ if (d.id === "magB"){ l.texts = d.texts; l.slots = d.slots; } });
   });
-  if (cfg.version >= 8){ cfg.version = 47; return cfg; }
+  // 매거진 커버 제호를 사람 뒤로(제호 그림을 따로 둠, 사용자 요청 2026-12-02). 한 번만
+  if (cfg.version < 48) (cfg.layouts || []).forEach(function(l){ if (l.id === "magB") l.underSrc = "frames/magB_mast.png"; });
+  if (cfg.version >= 8){ cfg.version = 48; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -546,6 +550,37 @@ function putImage(blob){
   return kvSet(key, blob).then(function(){ return key; });
 }
 /* 프레임 그림: 관리자가 올린 것(frame, 기기 저장소)이나 앱 폴더에 들어 있는 것(frameSrc, 예: frames/camera8.png) */
+/* 사람 오리기(매거진 커버 제호를 사람 뒤로) — 구글 MediaPipe 사람 분리(selfie segmenter). 처음 한 번 받고, 못 받으면 null */
+var SEG_MODEL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
+var segP = null;
+function personSegmenter(){
+  if (segP) return segP;
+  segP = import(BFACE_LIB+"/vision_bundle.mjs").then(function(v){
+    return v.FilesetResolver.forVisionTasks(BFACE_LIB+"/wasm").then(function(fs){
+      var opt = function(dl){ return { baseOptions:{ modelAssetPath:SEG_MODEL, delegate:dl }, runningMode:"IMAGE", outputConfidenceMasks:true, outputCategoryMask:false }; };
+      return v.ImageSegmenter.createFromOptions(fs, opt("GPU")).catch(function(){ return v.ImageSegmenter.createFromOptions(fs, opt("CPU")); });
+    });
+  }).catch(function(){ segP = null; return null; });
+  return segP;
+}
+/* 캔버스 cv 에서 사람만 남긴 같은 크기 캔버스. 긴 쪽 800 으로 줄여 찾고, 가장자리는 조금 흐리게. 실패하면 null */
+function personCut(seg, cv){
+  try {
+    var k = Math.min(1, 800/Math.max(cv.width, cv.height)), sm = document.createElement("canvas");
+    sm.width = Math.round(cv.width*k); sm.height = Math.round(cv.height*k);
+    sm.getContext("2d").drawImage(cv, 0, 0, sm.width, sm.height);
+    var m = seg.segment(sm).confidenceMasks[0], a = m.getAsFloat32Array(), mw = m.width, mh = m.height;
+    var mc = document.createElement("canvas"); mc.width = mw; mc.height = mh;
+    var mx = mc.getContext("2d"), id = mx.createImageData(mw, mh);
+    for (var i=0;i<a.length;i++){ var t=(a[i]-0.35)/0.4; id.data[i*4+3] = Math.round((t<0?0:t>1?1:t)*255); }   // 확신 0.35~0.75 를 0~1 로
+    mx.putImageData(id, 0, 0); if (m.close) m.close(); free(sm);
+    var out = document.createElement("canvas"); out.width = cv.width; out.height = cv.height;
+    var o = out.getContext("2d");
+    o.filter = "blur("+Math.max(1, Math.round(1.5/k))+"px)"; o.drawImage(mc, 0, 0, cv.width, cv.height); o.filter = "none"; free(mc);
+    o.globalCompositeOperation = "source-in"; o.drawImage(cv, 0, 0);
+    return out;
+  } catch(e){ return null; }
+}
 function frameImage(L){
   if (L.frame) return getImage(L.frame);
   if (!L.frameSrc) return Promise.resolve(null);
@@ -2124,9 +2159,11 @@ function renderPrint(L, shots, lk, flip){
   ctx.fillStyle="#FFFFFF"; ctx.fillRect(0,0,c.width,c.height);
 
   return Promise.all([getImage(bgKeyFor(L)), frameImage(L),
-                      (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve()])
+                      (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve(),
+                      L.underSrc ? frameImage({ frameSrc:L.underSrc }) : null,
+                      L.underSrc ? personSegmenter() : null])
     .then(function(r){
-      var bg=r[0], fr=r[1];
+      var bg=r[0], fr=r[1], under=r[3], seg=r[4];
       if (bg) ctx.drawImage(bg.img, 0,0, c.width, c.height);
       if (L.style === "film") drawFilmBack(ctx, L);
       if (L.style === "bw"){ ctx.fillStyle = bwColor(L); ctx.fillRect(0,0,c.width,c.height); }
@@ -2146,6 +2183,12 @@ function renderPrint(L, shots, lk, flip){
         drawVignette(ctx, s.x, s.y, s.w, s.h, look);
         if (s.r) ctx.restore();
       });
+      // 사진 바로 위에 제호 그림, 그 위에 사람만 오린 사진(매거진 커버: 글씨가 사람 뒤로)
+      if (under){
+        var person = seg ? personCut(seg, c) : null;
+        ctx.drawImage(under.img, 0,0, c.width, c.height);
+        if (person){ ctx.drawImage(person, 0, 0); free(person); }
+      }
       if (L.style === "film") drawFilmText(ctx, L);
 
       if (L.cut && L.cut.on){
