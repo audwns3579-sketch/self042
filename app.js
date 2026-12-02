@@ -3018,11 +3018,11 @@ $("printBtn").addEventListener("click", function(){
 });
 /* ── 인화 모션(사용자 요청) — 인쇄를 누르면 방금 만든 인화 사진이 뽑혀 나오는 화면을 6초 동안 보여줍니다.
    폴라로이드 6컷 = 흰 종이가 나오는 프린터 실물 영상(machines/printer.mp4, AI 로 만듦)의 종이 위에 손님 인화물을 프레임마다 입힙니다.
-   인생네컷·흑백 3컷 = 스테인리스 배출구 사진(machines/steel.jpg)에 그 영상에서 잰 종이 움직임을 그대로 옮겨 그립니다. 카메라 8컷은 없고, 인스탁스는 즉석카메라(pmCamera)입니다.
+   인생네컷·흑백 3컷·매거진 3종 = 스테인리스 배출구 사진(machines/steel.jpg)에 그 영상에서 잰 종이 움직임을 그대로 옮겨 그립니다. 카메라 8컷은 없고, 인스탁스는 즉석카메라(pmCamera)입니다.
    가로 인화(폴라로이드 가로)는 실제 용지 방향대로 세로로 돌려(얼굴 위쪽이 오른쪽) 뽑습니다.
    모션 6초가 끝나면 "인화 중입니다. 카운터로 이동하세요" 를 크게 띄우고 5초 뒤 첫 화면으로 갑니다. 프린터 대답은 기다리지 않습니다(사용자 요청 B). */
 // 즉석카메라 모션(camera)은 인스탁스 와이드에만 씁니다(사용자 요청, 2026-11-26). 나머지는 예전 그대로이고 카메라 8컷은 모션이 없습니다
-var PRINT_MOTION = { film8:"steel", pol6v:"printer", pol6h:"printer", bw3:"steel", wl1:"camera", wl2:"camera", wp1:"camera", wp2:"camera" };
+var PRINT_MOTION = { film8:"steel", pol6v:"printer", pol6h:"printer", bw3:"steel", magA:"steel", magB:"steel", magC:"steel", wl1:"camera", wl2:"camera", wp1:"camera", wp2:"camera" };   // 매거진 3종도 스테인리스 배출구(사용자 요청 2026-12-02)
 var PM_SEC = 6, PM_HOME_MS = 5000;
 new Image().src="machines/steel.jpg";   // 처음 인쇄 때 늦게 뜨지 않게 미리 받기
 var pm=null;   // 지금 재생 중인 모션
