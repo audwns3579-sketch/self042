@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 41,
+    version: 42,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -123,7 +123,7 @@ function defaultConfig(){
          오른쪽 맞춤은 글자 사이 간격(ls)이 마지막 글자 뒤에도 붙어서 6~8 더 바깥으로 줘야 양쪽 끝에서 같은 거리(약 19)가 됩니다.
          1컷은 문구가 하나라 그대로입니다. 끝에서 18 이상 띄워 필름 창이 가리는 가장자리(긴 쪽 약 11)를 피합니다. */
       {
-        id: "wl1", name: "와이드 가로 1컷", enabled: true, instax: true, shots: 4, looks: LOOKS(),
+        id: "wl1", name: "와이드 가로 1컷", enabled: true, instax: true, shots: 4, looks: INSTAX_LOOKS(),
         canvas: { w:1260, h:840 },
         frame: null,
         slots: [
@@ -135,7 +135,7 @@ function defaultConfig(){
         cut: { on:false, x:630, color:"#D8D0CA" }
       },
       {
-        id: "wl2", name: "와이드 가로 2컷", enabled: true, instax: true, shots: 4, looks: LOOKS(),
+        id: "wl2", name: "와이드 가로 2컷", enabled: true, instax: true, shots: 4, looks: INSTAX_LOOKS(),
         canvas: { w:1260, h:840 },
         frame: null,
         slots: [
@@ -149,7 +149,7 @@ function defaultConfig(){
         cut: { on:false, x:630, color:"#D8D0CA" }
       },
       {
-        id: "wp1", name: "와이드 세로 1컷", enabled: true, instax: true, shots: 4, looks: LOOKS(),
+        id: "wp1", name: "와이드 세로 1컷", enabled: true, instax: true, shots: 4, looks: INSTAX_LOOKS(),
         canvas: { w:840, h:1260 },
         frame: null,
         slots: [
@@ -161,7 +161,7 @@ function defaultConfig(){
         cut: { on:false, x:420, color:"#D8D0CA" }
       },
       {
-        id: "wp2", name: "와이드 세로 2컷", enabled: true, instax: true, shots: 4, looks: LOOKS(),
+        id: "wp2", name: "와이드 세로 2컷", enabled: true, instax: true, shots: 4, looks: INSTAX_LOOKS(),
         canvas: { w:840, h:1260 },
         frame: null,
         slots: [
@@ -186,6 +186,8 @@ var BW05_LUT = { id:"bw05", name:"흑백 05", kind:"cube", size:33, builtin:"BW0
 var BWG_LUT = { id:"bwgreen", name:"흑백 녹색 필터", kind:"cube", size:33, builtin:"BWG_LUT_DATA" };   // luts/bwgreen.js
 // 색 고르기: 원본 · 기본흑백 · 비비드(설정에서 끄고 켬, 꺼 두면 안 보입니다). 로우흑백·시네마·flash·빈티지흑백·썸머는 2026-12-02 에 지웠습니다(사용자 요청)
 function LOOKS(){ return [ {id:"none", name:"원본"}, {id:"mono", name:"기본흑백"}, {id:"vivid", name:"비비드"} ]; }
+// 인스탁스 와이드는 비비드 없이 원본 · 기본흑백만(사용자 요청 2026-12-02)
+function INSTAX_LOOKS(){ return LOOKS().filter(function(l){ return l.id !== "vivid"; }); }
 var VIVID_LUT = { id:"vivid01", name:"비비드", kind:"cube", size:33, builtin:"VIVID01_LUT_DATA" };   // luts/vivid01.js (진한 빈티지 화보 느낌, 사용자 요청)
 function newFilter(over){
   var f = {
@@ -462,7 +464,9 @@ function migrate(cfg){
     if (gone.indexOf(cfg.filter) >= 0) cfg.filter = "none";
     (cfg.layouts || []).forEach(function(l){ if (l.looks) l.looks = LOOKS(); if (gone.indexOf(l.look) >= 0) delete l.look; });
   }
-  if (cfg.version >= 8){ cfg.version = 41; return cfg; }
+  // 인스탁스 와이드 색 목록에서 비비드를 뺐습니다(사용자 요청 2026-12-02). 한 번만
+  if (cfg.version < 42) (cfg.layouts || []).forEach(function(l){ if (l.instax && l.looks) l.looks = INSTAX_LOOKS(); });
+  if (cfg.version >= 8){ cfg.version = 42; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
