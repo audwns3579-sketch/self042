@@ -1,6 +1,6 @@
 /* 셀프 042 (아이패드 부스) — 오프라인 캐시.
    앱 내용을 고치고 아이패드에 반영되지 않으면 아래 CACHE 번호를 올리세요. */
-const CACHE = "self042-v117";
+const CACHE = "self042-v118";
 const SHELL = ["./", "./index.html", "./app.js", "./camera-check.html", "./manifest.json", "./icon-180.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -41,7 +41,8 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(
     caches.match(req).then((hit) => {
       if (hit) return hit;
-      return fetch(req).then((res) => {
+      // no-cache: 브라우저가 10분간 들고 있던 옛 그림(github.io max-age=600)을 새 캐시에 담지 않게 서버에 한 번 확인합니다(2026-12-02, 새 프레임 그림이 안 바뀌던 문제)
+      return fetch(req, { cache: "no-cache" }).then((res) => {
         if (res && res.status === 200 && (res.type === "basic" || res.type === "cors")) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));

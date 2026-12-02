@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 46,
+    version: 47,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -99,7 +99,9 @@ function defaultConfig(){
       },
       /* 매거진 3종 — 5×7 세로(1500 × 2100). 견본 "견본/매거진 프레임/mag2.html" 을 5:7 로 그린 프레임 그림(frames/magA·B·C.png)을 사진 위에 덮습니다.
          사진 칸은 그림의 뚫린 자리(794 × 1112 견본 × 1500/794). 글자(Your Name Here·날짜 등)는 그림에 들어 있고 그대로 둡니다(사용자 요청 2026-12-02).
-         스트리트·신문은 6장 찍고 4장, 커버는 4장 찍고 1장 고르기. 신문은 흑백 고정(look "mono"), 나머지는 색 고르기(사용자 요청). */
+         스트리트·신문은 6장 찍고 4장, 커버는 4장 찍고 1장 고르기. 신문은 흑백 고정(look "mono"), 나머지는 색 고르기(사용자 요청).
+         커버는 2026-12-02 팝 잡지 표지로 바꿨습니다(견본/매거진 프레임/cover_pop.html, 빨간 손글씨 Magazine·노란 THE BEST DAY·TODAY'S COVER STAR).
+         빨간 딱지의 날짜만 앱이 인화할 때 그날 날짜(26.12.02)로 그립니다(over 라 프레임 그림 위에 그림, 사용자 요청). */
       {
         id: "magA", name: "매거진 스트리트", enabled: true, instax: false, style: "frame", bg: "#F2ECDC", shots: 6,
         looks: [{id:"film90", name:"90s 필름"}].concat(LOOKS()),
@@ -121,7 +123,7 @@ function defaultConfig(){
         slots: [
           {x:0, y:0, w:1500, h:2100, shot:0}
         ],
-        texts: []
+        texts: [{content:"{ymd}", x:1292, y:1923, size:64, font:"display", align:"center", color:"#FFFFFF", rot:10, ls:2, over:true}]
       },
       {
         id: "magC", name: "매거진 신문", enabled: true, instax: false, style: "frame", bg: "#EBE3CF", shots: 6, look: "mono",
@@ -470,7 +472,11 @@ function migrate(cfg){
     if (l.id !== "magA" && l.id !== "magC") return;
     defaultConfig().layouts.forEach(function(d){ if (d.id === l.id) l.slots = d.slots; });
   });
-  if (cfg.version >= 8){ cfg.version = 46; return cfg; }
+  // 매거진 커버를 팝 잡지 표지로 바꾸고 날짜 글자를 넣었습니다(사용자 요청 2026-12-02). 한 번만
+  if (cfg.version < 47) (cfg.layouts || []).forEach(function(l){
+    if (l.id === "magB") defaultConfig().layouts.forEach(function(d){ if (d.id === "magB"){ l.texts = d.texts; l.slots = d.slots; } });
+  });
+  if (cfg.version >= 8){ cfg.version = 47; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -654,7 +660,7 @@ function fontOf(t){
     : (t.weight||500)+" "+t.size+"px 'IBM Plex Sans KR', sans-serif";   // weight 는 관리자 칸 없는 기본값 전용
 }
 function resolveText(s){
-  return String(s).replace(/\{brand\}/g, CFG.brand).replace(/\{date\}/g, today());
+  return String(s).replace(/\{brand\}/g, CFG.brand).replace(/\{date\}/g, today()).replace(/\{ymd\}/g, today().slice(2));   // {ymd} = 26.12.02
 }
 
 /* ══════════════════════════════════════════
@@ -2148,17 +2154,19 @@ function renderPrint(L, shots, lk, flip){
         ctx.setLineDash([]);
       }
 
-      L.texts.forEach(function(t){
+      var drawText = function(t){
         ctx.fillStyle=t.color; ctx.font=fontOf(t); ctx.textAlign=t.align; ctx.textBaseline="alphabetic";
         if ("letterSpacing" in ctx) ctx.letterSpacing = (t.ls||0)+"px";   // 자간 (ls). 옛 브라우저는 없이 그립니다
         // rot: 글자를 (x, y) 를 중심으로 돌립니다. -90 이면 아래에서 위로 읽는 세로 글씨입니다.
         ctx.save(); ctx.translate(t.x, t.y); ctx.rotate((t.rot||0)*Math.PI/180);
         ctx.fillText(resolveText(t.content), 0, 0);
         ctx.restore();
-      });
-      if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-
+        if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+      };
+      // over 가 있는 글자(매거진 커버 날짜)는 프레임 그림 위에, 나머지는 예전처럼 그림 아래에 그립니다
+      L.texts.forEach(function(t){ if (!t.over) drawText(t); });
       if (fr) ctx.drawImage(fr.img, 0,0, c.width, c.height);
+      L.texts.forEach(function(t){ if (t.over) drawText(t); });
       return new Promise(function(res){ c.toBlob(res,"image/jpeg",0.95); });
     });
 }
