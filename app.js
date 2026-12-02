@@ -2457,63 +2457,53 @@ function buildStickerPal(){
 })();
 /* ── 조정: 노출·대비·채도·그레인(인스타 편집처럼, 사용자 요청) ──
    사진 칸에만 입히고(프레임 띠·글씨는 그대로), 스티커는 그 위에 붙습니다. 그레인 무늬는 늘 같게(씨앗 7) 만들어 막대를 움직여도 깜빡이지 않습니다.
-   노출은 얼굴 둘레(타원, 가장자리 흐림)에만 들어갑니다(사용자 요청 2026-12-02). 얼굴은 뷰티의 얼굴 찾기로 칸마다 찾고,
-   못 찾은 칸은 노출이 안 바뀝니다. 대비·채도·그레인은 칸 전체입니다. */
+   노출은 포토샵 곡선처럼 0·255 는 그대로 두고 중간 톤만 올리고 내리며, 피부색인 곳(skinW, 경계는 흐림)에만 들어갑니다(사용자 요청 2026-12-02).
+   흑백 칸은 피부를 못 찾으니 칸 전체에 들어갑니다. 대비·채도·그레인은 칸 전체입니다. */
 var ADJ = [ {k:"exp", n:"노출", min:-50, max:50}, {k:"con", n:"대비", min:-50, max:50}, {k:"sat", n:"채도", min:-100, max:50}, {k:"grain", n:"그레인", min:0, max:100} ];
 function adjZero(){ return { exp:0, con:0, sat:0, grain:0 }; }
 function adjOn(a){ return !!a && (a.exp || a.con || a.sat || a.grain); }
-var adjGrain = null, adjFaceCache = { blob:null, faces:null };
-/* 칸마다 얼굴 타원 [{x,y,rx,ry,a}](인화 픽셀). 같은 사진은 한 번만 찾습니다(막대를 움직일 때마다 다시 찾지 않음) */
-function adjFaces(blob, bm, L){
-  if (adjFaceCache.blob === blob) return Promise.resolve(adjFaceCache.faces);
-  return Promise.resolve(beautyDetector()).then(function(){
-    var out=[];
-    L.slots.forEach(function(sl){
-      var cv=document.createElement("canvas"); cv.width=sl.w; cv.height=sl.h;
-      cv.getContext("2d").drawImage(bm, sl.x, sl.y, sl.w, sl.h, 0, 0, sl.w, sl.h);
-      beautyFaces(cv).forEach(function(f){
-        var e1x=f.e1.x*sl.w, e1y=f.e1.y*sl.h, e2x=f.e2.x*sl.w, e2y=f.e2.y*sl.h;
-        var d=Math.hypot(e2x-e1x, e2y-e1y); if (d<4) return;
-        // 가운데는 코, 가로 = 눈 사이 2.6배, 세로 3.4배, 눈 기울기만큼 돌림
-        out.push({ sl:sl, x:sl.x+f.n.x*sl.w, y:sl.y+f.n.y*sl.h, rx:d*1.3, ry:d*1.7, a:Math.atan2(e2y-e1y, e2x-e1x) });
-      });
-      free(cv);
-    });
-    adjFaceCache = { blob:blob, faces:out };
-    return out;
+var adjGrain = null;
+/* 노출 곡선: 128 → 128 + 0.8×노출(+50 → 168, −50 → 88), 0·255 는 그대로 */
+function adjCurve(v){
+  var t=new Uint8ClampedArray(256);
+  for (var i=0;i<256;i++) t[i]=Math.round(i+0.8*v*4*i*(255-i)/(255*255));
+  return t;
+}
+/* 칸마다 원본(ox)에서 피부색 마스크를 만들고, 조정 중인 그림(ty)에 곡선을 마스크만큼 입힙니다 */
+function adjExpose(ox, ty, L, v){
+  var t=adjCurve(v);
+  L.slots.forEach(function(sl){
+    var sx=Math.round(sl.x), sy=Math.round(sl.y), w=Math.round(sl.w), h=Math.round(sl.h);
+    var o=ox.getImageData(sx,sy,w,h).data, im=ty.getImageData(sx,sy,w,h), d=im.data, i, c, k, gray=0, cnt=0;
+    for (i=0;i<o.length;i+=40){ gray+=Math.abs(o[i]-o[i+1])+Math.abs(o[i+1]-o[i+2]); cnt++; }
+    var m=null;
+    if (gray/cnt >= 4){   // 색이 있는 칸만 피부를 찾습니다(흑백이면 m 없이 칸 전체)
+      var mc=document.createElement("canvas"); mc.width=w; mc.height=h;
+      var mx=mc.getContext("2d"), md=mx.createImageData(w,h);
+      for (i=0;i<o.length;i+=4) md.data[i+3]=Math.round(skinW(o[i],o[i+1],o[i+2])*255);
+      mx.putImageData(md,0,0);
+      var mb=document.createElement("canvas"); mb.width=w; mb.height=h;
+      var bx=mb.getContext("2d");
+      bx.filter="blur("+Math.max(2, Math.round(w/250))+"px)"; bx.drawImage(mc,0,0);
+      m=bx.getImageData(0,0,w,h).data; free(mc); free(mb);
+    }
+    for (i=0;i<d.length;i+=4){
+      k = m ? m[i+3]/255 : 1; if (!k) continue;
+      for (c=0;c<3;c++) d[i+c] += (t[d[i+c]]-d[i+c])*k;
+    }
+    ty.putImageData(im, sx, sy);
   });
 }
 function applyAdjust(blob, a, L){
   if (!adjOn(a) || !L) return Promise.resolve(blob);
   return createImageBitmap(blob).then(function(bm){
-    return (a.exp ? adjFaces(blob, bm, L) : Promise.resolve([])).then(function(faces){ return adjDraw(bm, a, L, faces); });
-  });
-}
-function adjDraw(bm, a, L, faces){
     var W=bm.width, H=bm.height, c=document.createElement("canvas"), t=document.createElement("canvas");
     c.width=t.width=W; c.height=t.height=H;
     var x=c.getContext("2d"), y=t.getContext("2d");
     x.drawImage(bm,0,0);
     y.filter="contrast("+(1+a.con/100)+") saturate("+(1+a.sat/100)+")";
     y.drawImage(bm,0,0); y.filter="none"; bm.close();
-    if (a.exp && faces.length){
-      // 밝기를 바꾼 그림을 얼굴 타원 모양(가운데 진하고 바깥으로 흐려짐)으로만 남겨 위에 얹습니다
-      var f=document.createElement("canvas"); f.width=W; f.height=H;
-      var fx=f.getContext("2d");
-      faces.forEach(function(o){
-        fx.save();
-        fx.beginPath(); fx.rect(o.sl.x, o.sl.y, o.sl.w, o.sl.h); fx.clip();   // 옆 칸으로 번지지 않게
-        fx.translate(o.x, o.y); fx.rotate(o.a); fx.scale(o.rx, o.ry);
-        var g=fx.createRadialGradient(0,0,0,0,0,1);
-        g.addColorStop(0,"rgba(0,0,0,1)"); g.addColorStop(0.55,"rgba(0,0,0,1)"); g.addColorStop(1,"rgba(0,0,0,0)");
-        fx.fillStyle=g; fx.beginPath(); fx.arc(0,0,1,0,Math.PI*2); fx.fill();
-        fx.restore();
-      });
-      fx.globalCompositeOperation="source-in";
-      fx.filter="brightness("+(1+a.exp/100)+")"; fx.drawImage(t,0,0); fx.filter="none";
-      fx.globalCompositeOperation="source-over";
-      y.drawImage(f,0,0); free(f);
-    }
+    if (a.exp) adjExpose(x, y, L, a.exp);
     if (a.grain){
       if (!adjGrain){
         adjGrain=document.createElement("canvas"); adjGrain.width=adjGrain.height=256;
@@ -2533,6 +2523,7 @@ function adjDraw(bm, a, L, faces){
     });
     free(t);
     return new Promise(function(res){ c.toBlob(function(b){ free(c); res(b); }, "image/jpeg", 0.95); });
+  });
 }
 (function(){
   $("adjSliders").innerHTML = ADJ.map(function(q){
