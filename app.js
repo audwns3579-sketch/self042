@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 49,
+    version: 50,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -101,8 +101,8 @@ function defaultConfig(){
          사진 칸은 그림의 뚫린 자리(794 × 1112 견본 × 1500/794). 글자(Your Name Here·날짜 등)는 그림에 들어 있고 그대로 둡니다(사용자 요청 2026-12-02).
          스트리트·신문은 6장 찍고 4장, 커버는 4장 찍고 1장 고르기. 신문은 흑백 고정(look "mono"), 나머지는 색 고르기(사용자 요청).
          커버는 2026-12-02 팝 잡지 표지로 바꿨습니다(견본/매거진 프레임/cover_pop.html, 빨간 손글씨 Magazine·노란 THE BEST DAY·TODAY'S COVER STAR).
-         오른쪽 아래 042 SELF 아래 날짜만 앱이 인화할 때 그날 날짜(26.12.02)로 그립니다(over 라 프레임 그림 위에 그림, 사용자 요청).
-         빨간 동그라미는 2026-12-02 뺐고, 글씨는 흰 글씨 + 검은 테두리입니다.
+         TODAY'S COVER STAR 밑 날짜만 앱이 인화할 때 그날 날짜(26.12.02)로 그립니다(over 라 프레임 그림 위에 그림, 흰 글씨 + 검은 테두리, 사용자 요청).
+         오른쪽 아래 빨간 동그라미·042 SELF 는 2026-12-02 뺐습니다.
          제호 Magazine 은 따로 된 그림(underSrc, frames/magB_mast.png)이라 사진 바로 위에 그리고, 그 위에 사람만 오린 사진을 다시 그려
          글씨가 사람 뒤로 갑니다(personCut, 사용자 요청 2026-12-02). 사람 찾는 도구를 못 받으면 글씨가 머리 위에 덮입니다. */
       {
@@ -126,7 +126,7 @@ function defaultConfig(){
         slots: [
           {x:0, y:0, w:1500, h:2100, shot:0}
         ],
-        texts: [{content:"{ymd}", x:1292, y:1923, size:64, font:"display", align:"center", color:"#FFFFFF", rot:10, ls:2, over:true, stroke:"#111111", sw:6}]   // 빨간 동그라미를 빼고 검은 테두리(사용자 요청 2026-12-02)
+        texts: [{content:"{ymd}", x:57, y:2033, size:45, font:"display", align:"left", color:"#FFFFFF", ls:5, over:true, stroke:"#111111", sw:6}]   // TODAY'S COVER STAR 밑 날짜만(사용자 요청 2026-12-02)
       },
       {
         id: "magC", name: "매거진 신문", enabled: true, instax: false, style: "frame", bg: "#EBE3CF", shots: 6, look: "mono",
@@ -485,7 +485,11 @@ function migrate(cfg){
   if (cfg.version < 49) (cfg.layouts || []).forEach(function(l){
     if (l.id === "magB") defaultConfig().layouts.forEach(function(d){ if (d.id === "magB") l.texts = d.texts; });
   });
-  if (cfg.version >= 8){ cfg.version = 49; return cfg; }
+  // 매거진 커버 042 SELF 를 빼고 날짜를 TODAY'S COVER STAR 밑으로(사용자 요청 2026-12-02). 한 번만
+  if (cfg.version < 50) (cfg.layouts || []).forEach(function(l){
+    if (l.id === "magB") defaultConfig().layouts.forEach(function(d){ if (d.id === "magB") l.texts = d.texts; });
+  });
+  if (cfg.version >= 8){ cfg.version = 50; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
