@@ -7,14 +7,14 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 42,
+    version: 43,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
     blurPx: 17,          // 잡티 흐림 반지름 — 카메라 사진(긴 쪽 1600px) 기준 가우시안 px
     slim: { amount:0, x:50, y:45, size:35 },   // 얼굴 줄이기(유동화) — 세기, 가운데 위치 %, 범위 %
     cameraId: null,
-    // 인스탁스 와이드도 이 부스에서 뽑습니다(첫 화면 "인스탁스 와이드"). 인화 맥 주소는 엡손과 같이 씁니다. 실시간 받기(live)는 쓰지 않습니다.
+    // 인화 맥 주소(relay)는 엡손 인화에 씁니다. 인스탁스 와이드 프레임은 2026-12-02 에 뺐습니다(사용자 요청, 인스탁스 코드는 남아 있지만 쓰지 않음).
     instax: { relay:"", live:false },
     shootMode: "pick",   // 한 팀 10장 찍고 골라 넣기(사용자 요청)
     theme: "dark",       // 손님 화면 디자인: light 밝음 / vintage 빈티지 / dark 다크 시크 (관리자에서 고름, 사용자 요청)
@@ -112,67 +112,41 @@ function defaultConfig(){
         ],
         texts: []
       },
-      /* 인스탁스 프레임 (instax:true) — 와이드 링크로 보내는 1260 × 840 그대로입니다.
-         필름의 흰 테두리가 곧 액자라서 사진은 끝까지 채우고, 컷 사이에도 경계선이 없습니다(사용자 요청).
-         필름 쪽으로 얇은 흰 띠(46)를 두고 이름을 아주 작게(12) 넣습니다(MEI 부스처럼). 사진을 키우려고 80 → 60 → 46 으로 줄였습니다(사용자 요청).
-         필름 창이 가장자리를 조금 가립니다(긴 쪽 양끝 약 11, 짧은 쪽 양끝 약 32). 띠 46 중 보이는 건 14 쯤이고, 글자 높이 약 9 를 그 가운데 둡니다.
-         가로: 사진 0~794, 아래 띠 794~840 에 이름(왼쪽 x 26), 글자 바닥 y 805.
-         세로: 왼쪽 띠 0~46, 사진 46~840. 이름은 위에서 아래로 읽게 돌려(rot 90, 글자 윗부분이 사진 쪽) x 35, 위 끝에서 시작(사용자 요청).
-         2·4컷은 문구가 둘입니다(사용자 요청). 가로는 왼쪽 문구를 왼쪽 맨 끝(x 18), 오른쪽 문구를 오른쪽 맨 끝(x 1250 오른쪽 맞춤)에 두고,
-         세로는 둘 다 왼쪽 띠에서 하나는 맨 위(y 18)에서 시작, 하나는 맨 아래 끝(y 1250, 오른쪽 맞춤)에 맞춥니다.
-         오른쪽 맞춤은 글자 사이 간격(ls)이 마지막 글자 뒤에도 붙어서 6~8 더 바깥으로 줘야 양쪽 끝에서 같은 거리(약 19)가 됩니다.
-         1컷은 문구가 하나라 그대로입니다. 끝에서 18 이상 띄워 필름 창이 가리는 가장자리(긴 쪽 약 11)를 피합니다. */
+      /* 매거진 3종 — 5×7 세로(1500 × 2100). 견본 "견본/매거진 프레임/mag2.html" 을 5:7 로 그린 프레임 그림(frames/magA·B·C.png)을 사진 위에 덮습니다.
+         사진 칸은 그림의 뚫린 자리(794 × 1112 견본 × 1500/794). 글자(Your Name Here·날짜 등)는 그림에 들어 있고 그대로 둡니다(사용자 요청 2026-12-02).
+         스트리트·신문은 6장 찍고 4장, 커버는 4장 찍고 1장 고르기. 신문은 흑백 고정(look "mono"), 나머지는 색 고르기(사용자 요청). */
       {
-        id: "wl1", name: "와이드 가로 1컷", enabled: true, instax: true, shots: 4, looks: INSTAX_LOOKS(),
-        canvas: { w:1260, h:840 },
-        frame: null,
+        id: "magA", name: "매거진 스트리트", enabled: true, instax: false, style: "frame", bg: "#F2ECDC", shots: 6,
+        canvas: { w:1500, h:2100 },
+        frame: null, frameSrc: "frames/magA.png",
         slots: [
-          {x:0, y:0, w:1260, h:794, shot:0}
+          {x:72,  y:623,  w:888, h:1398, shot:0, r:38},
+          {x:994, y:623,  w:434, h:288,  shot:1, r:26},
+          {x:994, y:958,  w:434, h:287,  shot:2, r:26},
+          {x:994, y:1293, w:434, h:287,  shot:3, r:26}
         ],
-        texts: [
-          {content:"042 STUDIO  -  DAEJEON", x:26, y:805, size:12, ls:6, weight:700, font:"body", align:"left", color:"#111111"}
-        ],
-        cut: { on:false, x:630, color:"#D8D0CA" }
+        texts: []
       },
       {
-        id: "wl2", name: "와이드 가로 2컷", enabled: true, instax: true, shots: 4, looks: INSTAX_LOOKS(),
-        canvas: { w:1260, h:840 },
-        frame: null,
+        id: "magB", name: "매거진 커버", enabled: true, instax: false, style: "frame", bg: "#111111", shots: 4,
+        canvas: { w:1500, h:2100 },
+        frame: null, frameSrc: "frames/magB.png",
         slots: [
-          {x:0, y:0, w:630, h:794, shot:0},
-          {x:630, y:0, w:630, h:794, shot:1}
+          {x:0, y:0, w:1500, h:2100, shot:0}
         ],
-        texts: [
-          {content:"042 STUDIO  -  DAEJEON", x:18, y:805, size:12, ls:6, weight:700, font:"body", align:"left", color:"#111111"},
-          {content:"042 STUDIO  -  DAEJEON", x:1250, y:805, size:12, ls:6, weight:700, font:"body", align:"right", color:"#111111"}
-        ],
-        cut: { on:false, x:630, color:"#D8D0CA" }
+        texts: []
       },
       {
-        id: "wp1", name: "와이드 세로 1컷", enabled: true, instax: true, shots: 4, looks: INSTAX_LOOKS(),
-        canvas: { w:840, h:1260 },
-        frame: null,
+        id: "magC", name: "매거진 신문", enabled: true, instax: false, style: "frame", bg: "#EBE3CF", shots: 6, look: "mono",
+        canvas: { w:1500, h:2100 },
+        frame: null, frameSrc: "frames/magC.png",
         slots: [
-          {x:46, y:0, w:794, h:1260, shot:0}
+          {x:68,  y:565,  w:1364, h:813, shot:0},
+          {x:533, y:1441, w:434,  h:283, shot:1},
+          {x:533, y:1780, w:434,  h:223, shot:2},
+          {x:997, y:1634, w:435,  h:226, shot:3}
         ],
-        texts: [
-          {content:"042 STUDIO  -  DAEJEON", x:35, y:18, size:12, ls:6, weight:700, font:"body", align:"left", color:"#111111", rot:90}
-        ],
-        cut: { on:false, x:420, color:"#D8D0CA" }
-      },
-      {
-        id: "wp2", name: "와이드 세로 2컷", enabled: true, instax: true, shots: 4, looks: INSTAX_LOOKS(),
-        canvas: { w:840, h:1260 },
-        frame: null,
-        slots: [
-          {x:46, y:0, w:794, h:630, shot:0},
-          {x:46, y:630, w:794, h:630, shot:1}
-        ],
-        texts: [
-          {content:"042 STUDIO  -  DAEJEON", x:35, y:18, size:12, ls:6, weight:700, font:"body", align:"left", color:"#111111", rot:90},
-          {content:"042 STUDIO  -  DAEJEON", x:35, y:1250, size:12, ls:6, weight:700, font:"body", align:"right", color:"#111111", rot:90}
-        ],
-        cut: { on:false, x:420, color:"#D8D0CA" }
+        texts: []
       }
     ]
   };
@@ -466,7 +440,14 @@ function migrate(cfg){
   }
   // 인스탁스 와이드 색 목록에서 비비드를 뺐습니다(사용자 요청 2026-12-02). 한 번만
   if (cfg.version < 42) (cfg.layouts || []).forEach(function(l){ if (l.instax && l.looks) l.looks = INSTAX_LOOKS(); });
-  if (cfg.version >= 8){ cfg.version = 42; return cfg; }
+  // 인스탁스 와이드 프레임을 빼고 매거진 3종을 맨 뒤에 붙였습니다(사용자 요청 2026-12-02). 한 번만
+  if (cfg.version < 43 && cfg.layouts){
+    cfg.layouts = cfg.layouts.filter(function(l){ return !l.instax; });
+    defaultConfig().layouts.forEach(function(d){
+      if (d.id.indexOf("mag") === 0 && !cfg.layouts.some(function(l){ return l.id === d.id; })) cfg.layouts.push(d);
+    });
+  }
+  if (cfg.version >= 8){ cfg.version = 43; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -658,8 +639,8 @@ function resolveText(s){
    ══════════════════════════════════════════ */
 var MINI_LONG = 300;   // 첫 화면 카드의 프레임 그림 긴 쪽 길이(px). 아이패드 가로에서 크게 보이게 키웠습니다(사용자 요청)
 /* 첫 화면 카드에 실제 인화 모양(필름 띠·흑백 띠·절취선)을 작게 그립니다. 사진 칸은 회색으로 비워 둡니다. */
-function miniHtml(L){
-  var k = MINI_LONG / Math.max(L.canvas.w, L.canvas.h);
+function miniHtml(L, long){   // long: 긴 쪽 px(없으면 MINI_LONG). 고르기 화면의 큰 미리보기는 크게 그립니다
+  var k = (long || MINI_LONG) / Math.max(L.canvas.w, L.canvas.h);
   var c = document.createElement("canvas");
   c.width = Math.round(L.canvas.w*k); c.height = Math.round(L.canvas.h*k);
   var ctx = c.getContext("2d");
@@ -730,15 +711,17 @@ function buildModes(){
   }
   instaxOrient = null;
   if (cur >= list.length) cur = 0;
-  var curL = list[cur];
-  $("modes").innerHTML = list.map(function(L,i){
-    var grp = orientList(L);
-    if (grp.length && grp[0] !== L) return "";   // 같은 묶음의 두 번째(가로)는 카드를 따로 두지 않습니다
-    var on = grp.length ? grp.indexOf(curL) >= 0 : i===cur;
-    return '<button class="mode" data-i="'+i+'" aria-pressed="'+on+'">'+miniHtml(L)+
-      '<span style="min-width:0"><span class="mode-name">'+escapeHtml(grp.length ? ORIENT_NAME : L.name)+'</span><br>'+
-      '<span class="mode-sub">'+shootTotal(L)+'장 찍고 '+shotCount(L)+'장 고르기</span></span></button>';
-  }).join("");
+  var curL = list[cur], curG = orientList(curL);
+  // 견본 3(사용자 요청 2026-12-02): 왼쪽 큰 미리보기 + 오른쪽 목록. 목록을 누르면 미리보기만 바뀌고, "이 프레임으로 찍기"로 넘어갑니다
+  $("modes").innerHTML = '<div class="p3-big">'+miniHtml(curG.length ? curG[0] : curL, 640)+'</div><div class="p3-list">'+
+    list.map(function(L,i){
+      var grp = orientList(L);
+      if (grp.length && grp[0] !== L) return "";   // 같은 묶음의 두 번째(가로)는 줄을 따로 두지 않습니다
+      var on = grp.length ? grp.indexOf(curL) >= 0 : i===cur;
+      return '<button class="p3-item" data-i="'+i+'" aria-pressed="'+on+'">'+miniHtml(L, 72)+
+        '<span class="mode-name">'+escapeHtml(grp.length ? ORIENT_NAME : L.name)+'</span>'+
+        '<span class="mode-sub">'+shootTotal(L)+'장 찍고 '+shotCount(L)+'장 고르기</span></button>';
+    }).join("")+'<button class="btn primary" id="p3Go">이 프레임으로 찍기</button></div>';
   syncLook();
   updateShotNote();
   syncIdle();
@@ -749,7 +732,7 @@ function buildModes(){
 function lookOf(L){ return (L && L.look) ? filterById(L.look) : null; }
 /* "색을 골라주세요"(보정 버튼)는 인생네컷·폴라로이드 6컷·흑백 3컷·인스탁스 와이드에만 보입니다(사용자 요청). 카메라 8컷은 첫 번째 보정(원본).
    L.looks 가 있으면(흑백 3컷·인스탁스) 그 목록에서 설정에서 켜 둔 보정만 보여줍니다 */
-var COLOR_PICK = ["film8", "pol6v", "pol6h", "bw3", "wl1", "wl2", "wp1", "wp2"];
+var COLOR_PICK = ["film8", "pol6v", "pol6h", "bw3", "magA", "magB", "wl1", "wl2", "wp1", "wp2"];
 function looksOf(L){ return (L && L.looks) ? L.looks.filter(function(l){ return filterById(l.id).enabled; }) : shownFilters(); }
 function syncLook(){
   var L = enabledLayouts()[cur], look = lookOf(L), pick = !look && !!L && COLOR_PICK.indexOf(L.id) >= 0;
@@ -884,7 +867,8 @@ function showStep(n){
   $("shotNote").hidden = step !== 3;
   document.querySelector("#setup .setup-head").hidden = step > 1;   // SELF PHOTO BOOTH · STUDIO 042 는 첫 화면(0·1단계)에만(사용자 요청)
   // 색을 고르는 프레임은 3단계에 고를 것이 없어 바로 카메라를 켭니다(색은 카메라 화면에서). 손님이 누른 클릭 안에서 불러야 폴더 권한 묻기가 됩니다
-  if (step === 3 && colorPick() && $("fcBox").hidden && !setupEl.hidden) $("startBtn").click();
+  // 색이 정해진 프레임(매거진 신문 = 흑백)도 3단계에 고를 것이 없어 같이 바로 켭니다
+  if (step === 3 && (colorPick() || lookOf(enabledLayouts()[cur])) && $("fcBox").hidden && !setupEl.hidden) $("startBtn").click();
 }
 $("backBtn").addEventListener("click", function(){ showStep(STEPS[STEPS.indexOf(step)-1]); });
 /* 첫 화면(대기 화면)은 가로·세로 고르기입니다(사용자 요청). 맥에서 실시간으로 받는 중이면 카드를 누르는 순간 그 방향으로
@@ -895,6 +879,14 @@ function syncIdle(){
 }
 
 $("modes").addEventListener("click", function(e){
+  var it=e.target.closest(".p3-item");
+  if (it){ cur = Number(it.dataset.i); buildModes(); return; }
+  if (e.target.closest("#p3Go")){
+    instaxOrient = null; frameColorId = null;
+    buildFramePick(); buildOrientPick(); buildBgPick(); syncLook(); updateShotNote();
+    showStep(1.5);
+    return;
+  }
   var b=e.target.closest(".mode"); if(!b) return;
   instaxOrient = b.dataset.o || null;
   cur = instaxOn() ? 0 : Number(b.dataset.i);
@@ -2709,7 +2701,8 @@ function beautyMode(on){
     if (colorPick()){ beautyMode(false); colorMode(true); return; }
     var f=CFG.filter, fc=frameColorId;
     $("cancelBtn").click();   // 카메라·시계를 끄고 첫 화면으로 가는 것까지 같습니다
-    frameColorId=fc; CFG.filter=f; pressOnly($("filters"), f); applyPreviewFilter(); buildFramePick(); showStep(3);
+    // 3단계에 고를 것이 없으면(색이 정해진 프레임) 3단계가 바로 카메라를 다시 켜니 프레임 고르기로 갑니다
+    frameColorId=fc; CFG.filter=f; pressOnly($("filters"), f); applyPreviewFilter(); buildFramePick(); showStep($("fcBox").hidden ? 1 : 3);
   });
   $("beautyGo").addEventListener("click", startShooting);
 })();
