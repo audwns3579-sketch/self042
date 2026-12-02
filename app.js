@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 43,
+    version: 44,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -27,6 +27,7 @@ function defaultConfig(){
          8칸에 서로 다른 사진 8장이 들어갑니다(10장 중 8장 고르기, 사용자 요청). 띠 모양은 style "film" 이 그립니다(drawFilm). */
       {
         id: "film8", name: "인생네컷 세로", enabled: true, instax: false, style: "film",
+        looks: [{id:"hwasa", name:"화사"}].concat(LOOKS()),   // 추천 색감이 맨 앞·처음 선택(사용자 요청 2026-12-02)
         canvas: { w:1500, h:2100 },
         frame: null,
         slots: [
@@ -62,30 +63,13 @@ function defaultConfig(){
         texts: [],
         cut: { on:true, x:750, color:"#6A6A6A" }   // 가운데 절취선, 회색 (사용자 요청)
       },
-      /* 카메라 8컷 — 사용자가 준 카메라 이미지 7종으로 만든 프레임 그림(frames/camera8.png, 1500×2100, 바탕은 Y2K 블루 체커(사용자 요청), 검정 카메라는 두 번).
-         칸은 카메라 화면 구멍 자리(둘레 연한 띠를 6px 더 뚫고 바탕도 4px 더 비움, 칸은 그보다 사방 3px 크게, 프레임 그림이 위에 덮임). 10장 중 서로 다른 8장을 고릅니다(사용자 요청). */
-      {
-        id: "cam8", name: "카메라 8컷", enabled: true, instax: false, style: "camera", bg: "#BAD8FA",
-        canvas: { w:1500, h:2100 },
-        frame: null, frameSrc: "frames/camera8.png",
-        slots: [
-          {x:63, y:120, w:408, h:316, shot:0},
-          {x:107, y:705, w:370, h:262, shot:1},
-          {x:63, y:1227, w:340, h:259, shot:2},
-          {x:77, y:1758, w:335, h:256, shot:3},
-          {x:796, y:165, w:359, h:271, shot:4},
-          {x:901, y:654, w:299, h:236, shot:5},
-          {x:872, y:1205, w:352, h:270, shot:6},
-          {x:813, y:1695, w:408, h:316, shot:7}
-        ],
-        texts: []
-      },
       /* 폴라로이드 6컷 — 예전 9컷 카드(그림은 휴지통으로 옮김, 카드 하나 그림자 포함 451×565)를 키워 6장으로(사용자 요청, 세로·가로 둘 다).
          카드 사이가 너무 붙어 보여 카드를 줄이고 사이를 넓혔습니다(사용자 요청, 사이 = 카드 폭의 약 17%).
          세로 frames/polaroid6v.png(1500×2100) 2×3, 카드 1.05배, 사이 80, 사진 칸 322×510.
          가로 frames/polaroid6h.png(2100×1500) 3×2, 카드 1.1배, 사이 85, 사진 칸 338×535. 8장 찍고 서로 다른 6장을 고릅니다. */
       {
         id: "pol6v", name: "폴라로이드 6컷 세로", enabled: true, instax: false, style: "frame", bg: "#FFFFFF", shots: 8,
+        looks: [{id:"polaroid", name:"폴라로이드"}].concat(LOOKS()),
         canvas: { w:1500, h:2100 },
         frame: null, frameSrc: "frames/polaroid6v.png",
         slots: [
@@ -100,6 +84,7 @@ function defaultConfig(){
       },
       {
         id: "pol6h", name: "폴라로이드 6컷 가로", enabled: true, instax: false, style: "frame", bg: "#FFFFFF", shots: 8,
+        looks: [{id:"polaroid", name:"폴라로이드"}].concat(LOOKS()),
         canvas: { w:2100, h:1500 },
         frame: null, frameSrc: "frames/polaroid6h.png",
         slots: [
@@ -117,6 +102,7 @@ function defaultConfig(){
          스트리트·신문은 6장 찍고 4장, 커버는 4장 찍고 1장 고르기. 신문은 흑백 고정(look "mono"), 나머지는 색 고르기(사용자 요청). */
       {
         id: "magA", name: "매거진 스트리트", enabled: true, instax: false, style: "frame", bg: "#F2ECDC", shots: 6,
+        looks: [{id:"film90", name:"90s 필름"}].concat(LOOKS()),
         canvas: { w:1500, h:2100 },
         frame: null, frameSrc: "frames/magA.png",
         slots: [
@@ -129,6 +115,7 @@ function defaultConfig(){
       },
       {
         id: "magB", name: "매거진 커버", enabled: true, instax: false, style: "frame", bg: "#111111", shots: 4,
+        looks: [{id:"hwabo", name:"화보"}].concat(LOOKS()),
         canvas: { w:1500, h:2100 },
         frame: null, frameSrc: "frames/magB.png",
         slots: [
@@ -163,6 +150,13 @@ function LOOKS(){ return [ {id:"none", name:"원본"}, {id:"mono", name:"기본�
 // 인스탁스 와이드는 비비드 없이 원본 · 기본흑백만(사용자 요청 2026-12-02)
 function INSTAX_LOOKS(){ return LOOKS().filter(function(l){ return l.id !== "vivid"; }); }
 var VIVID_LUT = { id:"vivid01", name:"비비드", kind:"cube", size:33, builtin:"VIVID01_LUT_DATA" };   // luts/vivid01.js (진한 빈티지 화보 느낌, 사용자 요청)
+// 프레임별 추천 색감 표(luts/framelooks.js, 견본 mock/looksA.html 과 같은 숫자, 사용자 요청 2026-12-02)
+var HWASA_LUT = { id:"hwasa01", name:"화사", kind:"cube", size:33, builtin:"HWASA_LUT_DATA" };
+var POLAROID_LUT = { id:"polaroid01", name:"폴라로이드", kind:"cube", size:33, builtin:"POLAROID_LUT_DATA" };
+var FILM90_LUT = { id:"film9001", name:"90s 필름", kind:"cube", size:33, builtin:"FILM90_LUT_DATA" };
+var HWABO_LUT = { id:"hwabo01", name:"화보", kind:"cube", size:33, builtin:"HWABO_LUT_DATA" };
+// 프레임마다 맨 앞에 붙는 추천 색감 [프레임 id, 보정 id, 이름]. 다른 프레임 목록에는 안 나옵니다
+var FRAME_LOOKS = [ ["film8","hwasa","화사"], ["pol6v","polaroid","폴라로이드"], ["pol6h","polaroid","폴라로이드"], ["magA","film90","90s 필름"], ["magB","hwabo","화보"] ];
 function newFilter(over){
   var f = {
     id:"F"+Date.now(), name:"새 보정", enabled:true,
@@ -184,7 +178,12 @@ function defaultFilters(){
     newFilter({id:"vivid",  name:"비비드",   lut:VIVID_LUT, lutAmount:100}),
     // 일반 흑백 = 색만 빼는 흑백(인스탁스 와이드 전용). 릴스 흑백(mono)은 피부를 하얗게 띄워 인스탁스에서 얼굴이 날아갔습니다(사용자 요청, 2026-11-26).
     // 색 버튼 목록(shownFilters)에는 안 나오게 끄고, 인스탁스 고르기(looks)에서 "흑백" 으로 씁니다
-    newFilter({id:"plainbw", name:"일반 흑백", enabled:false, saturate:0, smooth:48, detail:74})
+    newFilter({id:"plainbw", name:"일반 흑백", enabled:false, saturate:0, smooth:48, detail:74}),
+    // 프레임별 추천 색감(FRAME_LOOKS). 해당 프레임의 looks 에만 들어 있습니다. 관리자에서 끄면 그 프레임에서도 빠집니다
+    newFilter({id:"hwasa",    name:"화사",      lut:HWASA_LUT,    lutAmount:100}),
+    newFilter({id:"polaroid", name:"폴라로이드", lut:POLAROID_LUT, lutAmount:100}),
+    newFilter({id:"film90",   name:"90s 필름",  lut:FILM90_LUT,   lutAmount:100}),
+    newFilter({id:"hwabo",    name:"화보",      lut:HWABO_LUT,    lutAmount:100})
   ];
 }
 var BLEND_MODES = [
@@ -447,7 +446,21 @@ function migrate(cfg){
       if (d.id.indexOf("mag") === 0 && !cfg.layouts.some(function(l){ return l.id === d.id; })) cfg.layouts.push(d);
     });
   }
-  if (cfg.version >= 8){ cfg.version = 43; return cfg; }
+  // 카메라 8컷을 지웠습니다(안 씀, 사용자 요청 2026-12-02). 프레임별 추천 색감을 보정에 더하고 그 프레임 목록 맨 앞에 붙입니다. 한 번만
+  if (cfg.version < 44){
+    if (cfg.layouts) cfg.layouts = cfg.layouts.filter(function(l){ return l.id !== "cam8"; });
+    if (cfg.filters && cfg.filters.length) defaultFilters().forEach(function(d){
+      if (FRAME_LOOKS.some(function(x){ return x[1] === d.id; }) && !cfg.filters.some(function(f){ return f.id === d.id; })) cfg.filters.push(d);
+    });
+    FRAME_LOOKS.forEach(function(x){
+      (cfg.layouts || []).forEach(function(l){
+        if (l.id !== x[0] || l.look) return;
+        var rest = (l.looks || LOOKS()).filter(function(k){ return k.id !== x[1]; });
+        l.looks = [{id:x[1], name:x[2]}].concat(rest);
+      });
+    });
+  }
+  if (cfg.version >= 8){ cfg.version = 44; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -883,6 +896,7 @@ $("modes").addEventListener("click", function(e){
   if (it){ cur = Number(it.dataset.i); buildModes(); return; }
   if (e.target.closest("#p3Go")){
     instaxOrient = null; frameColorId = null;
+    CFG.filter = looksOf(enabledLayouts()[cur])[0].id;   // 프레임마다 목록 첫 색(추천 색감)이 먼저 골라져 있게(사용자 요청 2026-12-02)
     buildFramePick(); buildOrientPick(); buildBgPick(); syncLook(); updateShotNote();
     showStep(1.5);
     return;
