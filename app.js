@@ -1674,7 +1674,7 @@ function drawLook(out, src, f, mirror, slim){
   overlayInto(ox, W, H, f);
   lutInto(out, f);        // 가져온 색감 파일(*.cube *.xmp *.acv)
   if (f.glow) glowInto(out, f.glow);
-  if (f.grain) grainInto(ox, W, H, f.grain, f.grainSize, f.grainRough);
+  if (f.grain) filmGrainInto(out, f.grain, f.grainSize);
 }
 
 /* 실시간 미리보기 — 비디오를 작게 줄여 매 프레임 drawLook 으로 그립니다.
@@ -2716,36 +2716,47 @@ var ADJ = [ {k:"exp", n:"노출", min:-50, max:50}, {k:"con", n:"대비", min:-5
 function adjZero(){ return { exp:0, con:0, sat:0, grain:0 }; }
 function adjOn(a){ return !!a && (a.exp || a.con || a.sat || a.grain); }
 var adjGrain = null;
-// 그레인(0~100)을 overlay 로 덮습니다. 스티커 화면 조정과 보정(f.grain, 예: 모노)이 같이 씁니다.
-// size(Camera Raw 크기, 0~100)가 있으면 알갱이를 사진 긴 쪽 1920 기준 0.5 + size/50 px 로 키우고(50 → 1.5px),
-// rough(거칠기)만큼 2.5배 굵은 알갱이를 한 겹 더 섞어 고르지 않게 합니다
-function grainInto(y, W, H, amt, size, rough){
+// 그레인(0~100)을 overlay 로 덮습니다(스티커 화면 조정). 보정의 그레인(모노)은 filmGrainInto 입니다
+function grainInto(y, W, H, amt){
   if (!adjGrain){
     adjGrain=document.createElement("canvas"); adjGrain.width=adjGrain.height=256;
     var gx=adjGrain.getContext("2d"), id=gx.createImageData(256,256), d=id.data, seed=7;
     for (var i=0;i<d.length;i+=4){ seed=(seed*1103515245+12345)%2147483648; var v=128+(seed/2147483648-0.5)*150; d[i]=d[i+1]=d[i+2]=v; d[i+3]=255; }
     gx.putImageData(id,0,0);
   }
-  var a=amt/100*0.5, sc=size ? Math.max(W,H)/1920*(0.5+size/50) : 1;
-  function layer(k, al){
-    var p=y.createPattern(adjGrain,"repeat");
-    if (k!==1 && p.setTransform) p.setTransform(new DOMMatrix([k,0,0,k,0,0]));
-    y.globalAlpha=al; y.fillStyle=p; y.fillRect(0,0,W,H);
-  }
-  y.globalCompositeOperation="overlay";
-  layer(sc, rough ? a*(1-rough/200) : a);
-  if (rough) layer(sc*2.5, a*rough/100);
+  y.globalCompositeOperation="overlay"; y.globalAlpha=amt/100*0.5;
+  y.fillStyle=y.createPattern(adjGrain,"repeat"); y.fillRect(0,0,W,H);
   y.globalCompositeOperation="source-over"; y.globalAlpha=1;
 }
-/* 글로우(Camera Raw 글로우 양 0~100, 범위·퍼짐 50 기준): 밝기 0.65 위만 뽑아 사진 긴 쪽의 1.4% 만큼 흐리게 한 뒤 screen 으로 덮습니다.
-   ctx.filter 가 안 되는 브라우저(iOS 17 아래)에서는 건너뜁니다 */
+/* 보정의 그레인·글로우는 사용자가 포토샵 Camera Raw 로 "모노라하지요"를 입힌 사진(견본/흑백/모노라하지요 시험/기준_*.png, 1920×1280)에 맞췄습니다(2026-12-03).
+   잰 값: 그레인은 흑백 알갱이, 거의 1px, 세기 ±15(양 50, 밝기와 상관없이 같고 아주 밝은 곳만 약해짐) — 크기 50·거칠기 30 이 이미 들어 있는 값입니다.
+   글로우는 밝기 0.8 위를 긴 쪽 1920 기준 40px 흐리게 해 screen 으로 58%(양 20). 양 외의 숫자(크기·거칠기·범위·퍼짐)는 이 값에서만 맞춘 것입니다. */
+var filmNoise = null;   // 512×512 가우스 잡음(평균 0, 표준편차 1), 한 번만 만듭니다
+function filmGrainInto(cv, amt, size){
+  var W=cv.width, H=cv.height, x=cv.getContext("2d"), im=x.getImageData(0,0,W,H), p=im.data, i, j;
+  if (!filmNoise){
+    filmNoise=new Float32Array(512*512);
+    for (i=0;i<filmNoise.length;i+=2){ var u=1-Math.random(), v=Math.random(), r=Math.sqrt(-2*Math.log(u)); filmNoise[i]=r*Math.cos(2*Math.PI*v); filmNoise[i+1]=r*Math.sin(2*Math.PI*v); }
+  }
+  var sd=amt*0.3, cell=Math.max(1, Math.round(Math.max(W,H)/1920*(size||50)/50)), tab=new Float32Array(766);   // 양 50 → ±15
+  for (i=0;i<766;i++){ var l=i/765; tab[i]=sd*(l>0.92 ? Math.max(0,(1.04-l)/0.12) : 1); }   // 아주 밝은 곳(0.92 위)만 약하게
+  for (j=0;j<H;j++){
+    var row=((j/cell|0)&511)*512, o=j*W*4;
+    for (i=0;i<W;i++, o+=4){
+      var k=tab[p[o]+p[o+1]+p[o+2]]*filmNoise[row+((cell===1 ? i : i/cell|0)&511)];
+      p[o]+=k; p[o+1]+=k; p[o+2]+=k;
+    }
+  }
+  x.putImageData(im,0,0);
+}
+/* 글로우: 밝은 곳(0.8 위)만 뽑아 흐리게 한 뒤 screen 으로 덮습니다. ctx.filter 가 안 되는 브라우저(iOS 17 아래)에서는 건너뜁니다 */
 function glowInto(cv, amt){
   if (!ctxFilterWorks()) return;
-  var W=cv.width, H=cv.height, t=document.createElement("canvas"), th=0.65;
-  var c=2/(1-th)-1, k=1/((1-th)*c), r=Math.max(1, Math.round(Math.max(W,H)*0.014));   // brightness(k) contrast(c): th → 0, 1 → 1
+  var W=cv.width, H=cv.height, t=document.createElement("canvas"), th=0.8;
+  var c=2/(1-th)-1, k=1/((1-th)*c), r=Math.max(1, Math.round(Math.max(W,H)*40/1920));   // brightness(k) contrast(c): th → 0, 1 → 1
   t.width=W; t.height=H;
   var x=t.getContext("2d"); x.filter="brightness("+k+") contrast("+c+") blur("+r+"px)"; x.drawImage(cv,0,0);
-  var o=cv.getContext("2d"); o.save(); o.globalCompositeOperation="screen"; o.globalAlpha=Math.min(1, amt/100*1.5); o.drawImage(t,0,0); o.restore();
+  var o=cv.getContext("2d"); o.save(); o.globalCompositeOperation="screen"; o.globalAlpha=Math.min(1, amt/100*2.9); o.drawImage(t,0,0); o.restore();
   free(t);
 }
 /* 노출 곡선: 128 → 128 + 0.8×노출(+50 → 168, −50 → 88), 0·255 는 그대로 */
