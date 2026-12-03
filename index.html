@@ -93,6 +93,26 @@ body[data-theme=studio] .screen:not(#admin) :is(#pickPrev,#resultImg,#stkImg){bo
 body[data-theme=studio] .screen:not(#admin) .guide{background:#FFFFFF;border:1px solid rgba(20,20,20,.18);border-radius:8px;box-shadow:none}
 body[data-theme=studio] .screen:not(#admin) .guide>span{background:#141414;border-radius:6px;font-family:var(--mono);font-size:14px}
 body[data-theme=studio] #confirm .cbox{border-radius:8px;border:1px solid rgba(20,20,20,.18)}
+/* 첫 화면 상단 바 + 왼쪽 큰 미리보기 카드 */
+body[data-theme=studio] #setup{justify-content:space-between;padding:28px 48px}
+body[data-theme=studio] #setup .setup-head{width:100%;max-width:1180px;flex-direction:row-reverse;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line)}
+body[data-theme=studio] #setup #brandEdit{font-size:22px;text-align:left;width:auto}
+body[data-theme=studio] #setup .field{flex:1;justify-content:center;max-width:1180px}
+body[data-theme=studio] #setup .p3-big{background:#FFFFFF;border:1px solid var(--line);border-radius:8px;padding:28px 44px;display:flex;align-items:center;justify-content:center}
+body[data-theme=studio] #setup .p3-item{background:#FFFFFF;padding:12px 20px}
+body[data-theme=studio] #setup .p3-item[aria-pressed=true]{background:#141414;color:#FFFFFF}
+
+/* 촬영 화면 좌·우·미리보기 흰색 8px 카드 */
+body[data-theme=studio] #shoot :is(.shoot-l,.shoot-r,.shoot-pv,.shoot-b){background:#FFFFFF;border:1px solid var(--line);border-radius:8px;padding:20px 18px}
+body[data-theme=studio] #shoot .shoot-r{padding:18px 20px}
+body[data-theme=studio] #shoot .shoot-pv{top:calc(7vh + 196px);bottom:auto;max-height:52vh}
+body[data-theme=studio] #shoot .shoot-pv canvas{max-height:38vh}
+
+/* 고르기 · 스티커 · 결과 화면 흰색 8px 카드 */
+body[data-theme=studio] #pick .pick-side,
+body[data-theme=studio] #sticker .adj-side,
+body[data-theme=studio] #sticker .stk-side{background:#FFFFFF;border:1px solid var(--line);border-radius:8px;padding:22px 20px}
+body[data-theme=studio] #result #qrBox{background:#FFFFFF;border:1px solid var(--line);border-radius:8px;padding:18px;width:320px;margin:0}
 
 /* ── 공통 ─────────────────────────────── */
 .eyebrow{font-size:12px;font-weight:500;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin:0}
