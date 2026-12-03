@@ -638,6 +638,8 @@ $("confirmYes").addEventListener("click", function(){
 var RESULT_LIMIT = 180000;
 function show(el){ [setupEl,shootEl,pickEl,stickerEl,resultEl,adminEl].forEach(function(s){ s.hidden = s!==el; });
   $("stBrand").textContent = CFG.brand || "STUDIO 042";   // 패션 스튜디오 위 이름 줄
+  if (el!==setupEl && el!==shootEl && S.stream) stopStream();   // 첫 화면 카메라 미리보기(setupLive)가 켜 둔 카메라
+  if (el===setupEl && setupCam) setupCam.fail = false;   // setupCam 은 아래에서 만들어져서, 앱을 처음 열 때는 아직 없습니다
   if (el===setupEl && typeof showStep==="function"){
     frameColorId = null;   // 다음 손님은 예전 색부터
     S.copies = 1; S.partial = 0; S.told = 0;   // 장수·알림도 손님마다 처음부터
@@ -738,10 +740,13 @@ function miniHtml(L, long){   // long: 긴 쪽 px(없으면 MINI_LONG). 고르�
   }
   var url = c.toDataURL("image/jpeg", 0.9); free(c);
   var size = 'width:'+Math.round(L.canvas.w*k)+'px;height:'+Math.round(L.canvas.h*k)+'px';
-  // 앱 폴더 프레임 그림(카메라 8컷, 바탕이 투명한 카메라 그림)은 바탕·회색 칸 그림 위에 얹어 보입니다
-  if (L.frameSrc && !L.frame)
-    return '<img class="mini" src="'+L.frameSrc+'" alt="" style="background:url('+url+') 0 0/100% 100%;'+size+'">';
-  return '<img class="mini" src="'+url+'" alt="" style="'+size+'">';
+  // 앱 폴더 프레임 그림(카메라 8컷, 바탕이 투명한 카메라 그림)은 바탕·회색 칸 그림 위에 얹어 보입니다.
+  // 매거진 커버 제호(underSrc)는 회색 칸과 프레임 사이에(사용자 요청 2026-12-03, 빠져서 휑했음). data-* 는 첫 화면 카메라 미리보기(setupLive)가 씁니다
+  if (L.frameSrc && !L.frame){
+    var under = L.underSrc ? 'url('+L.underSrc+') 0 0/100% 100%,' : '';
+    return '<img class="mini" src="'+L.frameSrc+'" alt="" data-base="'+url+'" data-under="'+(L.underSrc||"")+'" data-over="'+L.frameSrc+'" style="background:'+under+'url('+url+') 0 0/100% 100%;'+size+'">';
+  }
+  return '<img class="mini" src="'+url+'" alt="" data-base="'+url+'" style="'+size+'">';
 }
 /* 폴라로이드 6컷은 첫 화면에 카드 하나만 두고, 누르면 세로·가로를 고릅니다(사용자 요청). 둘 다 켜져 있을 때만 */
 var ORIENT_GROUP = ["pol6v", "pol6h"], ORIENT_NAME = "폴라로이드 6컷";
@@ -806,6 +811,56 @@ function buildModes(){
   syncLook();
   updateShotNote();
   syncIdle();
+  setupLive();
+}
+
+/* 첫 화면 큰 미리보기의 사진 칸마다 카메라 화면을 실시간으로 넣습니다(사용자 요청 2026-12-03). 색감·뷰티는 안 입히고 촬영 화면처럼 거울로만.
+   첫 화면이 떠 있는 동안 카메라를 켜 두고, "이 프레임으로 찍기" 뒤 촬영 화면은 켜 둔 카메라를 이어 씁니다(openCamera(true)).
+   카메라를 못 켜면 회색 칸 그대로 두고, 다음 손님(show(setupEl))까지 다시 켜 보지 않습니다. */
+var setupCam = { opening:false, fail:false };
+function setupLive(){
+  if (!setupCam || setupEl.hidden) return;
+  if (kind === "instax"){ if (S.stream) stopStream(); return; }
+  if (!S.stream){
+    if (setupCam.opening || setupCam.fail) return;
+    setupCam.opening = true;
+    openCamera().then(function(){ setupCam.opening = false; setupLive(); },
+      function(){ setupCam.opening = false; setupCam.fail = true; });
+    return;
+  }
+  var img = document.querySelector("#setup .p3-big img.mini"), L = enabledLayouts()[cur];
+  if (!img || !L) return;
+  var grp = orientList(L); if (grp.length) L = grp[0];   // 큰 미리보기는 묶음의 첫 번째(buildModes 의 capL)
+  var cv = document.createElement("canvas"), x = cv.getContext("2d"), k = 640 / Math.max(L.canvas.w, L.canvas.h);
+  cv.width = Math.round(L.canvas.w*k); cv.height = Math.round(L.canvas.h*k);
+  cv.className = "mini"; cv.style.cssText = img.style.cssText; cv.style.background = "none";
+  var layer = function(u){ if (!u) return null; var i = new Image(); i.src = u; return i; };
+  var base = layer(img.dataset.base), under = layer(img.dataset.under), over = layer(img.dataset.over), v = $("video");
+  img.parentNode.replaceChild(cv, img);
+  var last = -1;
+  // 촬영 화면이 숨어 있어 video 도 안 보여서, 새 프레임 알림(requestVideoFrameCallback) 대신 화면 주기로 보고 새 프레임일 때만 그립니다
+  (function frame(){
+    if (setupEl.hidden || !cv.isConnected || !S.stream) return;
+    var vw = v.videoWidth, vh = v.videoHeight;
+    if (vw && vh && cv.offsetParent && v.currentTime !== last){
+      last = v.currentTime;
+      var cw = vw/vh > 1.51 ? Math.round(vh*1.5) : vw, cx = (vw-cw)/2;   // 후지 HDMI 양옆 검은 띠는 빼고 가운데 3:2(startLive 와 같음)
+      x.setTransform(1,0,0,1,0,0);
+      if (base.complete) x.drawImage(base, 0, 0, cv.width, cv.height);
+      L.slots.forEach(function(sl){
+        var X=sl.x*k, Y=sl.y*k, W=sl.w*k, H=sl.h*k, ar=W/H, sw=cw, sh=vh;
+        if (sw/sh > ar) sw = sh*ar; else sh = sw/ar;
+        x.save();
+        if (sl.r){ roundPath(x, X, Y, W, H, sl.r*k); x.clip(); } else { x.beginPath(); x.rect(X, Y, W, H); x.clip(); }
+        if (previewMirror()){ x.translate(X+W, Y); x.scale(-1, 1); x.drawImage(v, cx+(cw-sw)/2, (vh-sh)/2, sw, sh, 0, 0, W, H); }
+        else x.drawImage(v, cx+(cw-sw)/2, (vh-sh)/2, sw, sh, X, Y, W, H);
+        x.restore();
+      });
+      if (under && under.complete) x.drawImage(under, 0, 0, cv.width, cv.height);
+      if (over && over.complete) x.drawImage(over, 0, 0, cv.width, cv.height);
+    }
+    requestAnimationFrame(frame);
+  })();
 }
 
 /* 카메라(인화 방식)에 필름이 정해져 있으면 그 보정을 씁니다.
@@ -950,6 +1005,7 @@ function showStep(n){
   // 색을 고르는 프레임은 3단계에 고를 것이 없어 바로 카메라를 켭니다(색은 카메라 화면에서). 손님이 누른 클릭 안에서 불러야 폴더 권한 묻기가 됩니다
   // 색이 정해진 프레임(매거진 신문 = 흑백)도 3단계에 고를 것이 없어 같이 바로 켭니다
   if (step === 3 && (colorPick() || lookOf(enabledLayouts()[cur])) && $("fcBox").hidden && !setupEl.hidden) $("startBtn").click();
+  setupLive();
 }
 $("backBtn").addEventListener("click", function(){ showStep(STEPS[STEPS.indexOf(step)-1]); });
 /* 첫 화면(대기 화면)은 가로·세로 고르기입니다(사용자 요청). 맥에서 실시간으로 받는 중이면 카드를 누르는 순간 그 방향으로
@@ -1696,7 +1752,9 @@ function mirrorFor(){
 /* 찍기 전 화면만 거울처럼 보입니다(거울 A, 사용자 요청). 외장 카메라(후지 HDMI)도 손님이 자리 잡기 쉽게 뒤집어 보여주고,
    찍힌 사진(grabFull)은 mirrorFor() 대로 정방향입니다. */
 function previewMirror(){ return mirrorFor() || !!CFG.cameraId; }
-function openCamera(){
+function openCamera(reuse){
+  var tr = reuse && S.stream && S.stream.getVideoTracks()[0];
+  if (tr && tr.readyState === "live"){ shootLive($("video")); return $("video").play().catch(function(){}); }   // 첫 화면에서 켜 둔 카메라를 이어 씁니다(다시 켜면 1초쯤 까매짐)
   stopStream();
   var tryOpen = function(constraint){
     return navigator.mediaDevices.getUserMedia({ video:constraint, audio:false });
@@ -1713,11 +1771,14 @@ function openCamera(){
       S.stream=st;
       var v=$("video"); v.srcObject=st;
       v.style.transform = previewMirror() ? "scaleX(-1)" : "none";
-      startLive(v, $("live"), function(){ return beautyLook(activeFilter()); },
-        function(){ return !!S.stream && !shootEl.hidden; },
-        function(){ return !$("goBtn").hidden; });       // 기다리는 동안만 얼굴 자리 표시
+      shootLive(v);
       return v.play().catch(function(){});
     });
+}
+function shootLive(v){
+  startLive(v, $("live"), function(){ return beautyLook(activeFilter()); },
+    function(){ return !!S.stream && !shootEl.hidden; },
+    function(){ return !$("goBtn").hidden; });       // 기다리는 동안만 얼굴 자리 표시
 }
 function cameraError(err){
   var n = err && err.name ? err.name : "";
@@ -2832,7 +2893,7 @@ $("startBtn").addEventListener("click", function(){
   // 켜지는 동안 촬영 시작·카메라 전환 버튼이 잠깐 보이지 않게 숨기고 안내만 띄웁니다(사용자 요청).
   readyMode(false); $("shootHint").textContent = "카메라를 켜는 중입니다";
   beautyReset(); colorMode(false); beautyMode(false); clearShootPv();   // 앞 손님의 마지막 사진이 뷰티 화면에 남아 보이지 않게(사용자 요청)
-  openCamera()
+  openCamera(true)
     .then(function(){ readyMode(false); if (colorPick()) colorMode(true); beautyMode(true); })   // 카메라가 켜지면 색·뷰티를 한 화면에서 → "촬영 시작"(사용자 요청 2026-12-03)
     .catch(function(err){ stopShootTimer(); say(cameraError(err),0); releaseAwake(); show(setupEl); });
 });
