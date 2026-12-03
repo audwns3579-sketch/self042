@@ -2777,14 +2777,19 @@ function adjCurve(v){
   return t;
 }
 /* 칸마다 원본(ox)에서 피부색 마스크를 만들고, 조정 중인 그림(ty)에 곡선을 마스크만큼 입힙니다 */
-function adjExpose(ox, ty, L, v){
+var adjFaces = { blob:null, m:{}, gray:{} };   // 같은 사진이면 칸마다 만든 얼굴 마스크를 다시 씁니다(막대를 움직일 때마다 얼굴을 찾지 않게)
+function adjExpose(ox, ty, L, v, blob){
   var t=adjCurve(v);
-  L.slots.forEach(function(sl){
+  if (adjFaces.blob !== blob) adjFaces = { blob:blob, m:{}, gray:{} };
+  var shots = (S.res && S.res.L === L && !S.res.look) ? S.res.shots : null;   // 칸에 들어간 사진 그 자체(프레임 글씨가 안 섞임). 불러온 사진은 색감을 인화 때 입혀 컬러라 칸 픽셀로 봅니다
+  L.slots.forEach(function(sl, si){
     var sx=Math.round(sl.x), sy=Math.round(sl.y), w=Math.round(sl.w), h=Math.round(sl.h);
-    var o=ox.getImageData(sx,sy,w,h).data, im=ty.getImageData(sx,sy,w,h), d=im.data, i, c, k, gray=0, cnt=0;
-    for (i=0;i<o.length;i+=40){ gray+=Math.abs(o[i]-o[i+1])+Math.abs(o[i+1]-o[i+2]); cnt++; }
+    var o=ox.getImageData(sx,sy,w,h).data, im=ty.getImageData(sx,sy,w,h), d=im.data, i, c, k;
+    if (!(si in adjFaces.gray)) adjFaces.gray[si] = isGrayPhoto(shots && shots[sl.shot] && shots[sl.shot].width ? shots[sl.shot] : null, o);
     var m=null;
-    if (gray/cnt >= 4){   // 색이 있는 칸만 피부를 찾습니다(흑백이면 m 없이 칸 전체)
+    if (adjFaces.gray[si]){   // 흑백 칸: 피부색이 없으니 얼굴 찾기로 얼굴만(사용자 요청 2026-12-03). 못 찾으면 m 없이 칸 전체
+      m = (si in adjFaces.m) ? adjFaces.m[si] : (adjFaces.m[si] = faceMask(ox, sx, sy, w, h));
+    } else {   // 컬러 칸: 피부를 찾습니다
       var mc=document.createElement("canvas"); mc.width=w; mc.height=h;
       var mx=mc.getContext("2d"), md=mx.createImageData(w,h);
       for (i=0;i<o.length;i+=4) md.data[i+3]=Math.round(skinW(o[i],o[i+1],o[i+2])*255);
@@ -2801,16 +2806,51 @@ function adjExpose(ox, ty, L, v){
     ty.putImageData(im, sx, sy);
   });
 }
+/* 흑백 사진인지: 색이 흩어진 정도로 가릅니다. 모노처럼 살짝 따뜻한 흑백은 색이 있어도 한 방향이라 흩어짐이 작습니다(모노 1.3, 컬러 35, 2026-12-03).
+   찍은 사진(cv)이 있으면 그걸 96px 로 줄여서 보고(매거진 커버처럼 칸 위의 색 글씨가 섞이지 않게), 없으면 칸 픽셀(o)을 봅니다 */
+function isGrayPhoto(cv, o){
+  if (cv){
+    var k=96/Math.max(cv.width,cv.height), t=document.createElement("canvas");
+    t.width=Math.max(1,Math.round(cv.width*k)); t.height=Math.max(1,Math.round(cv.height*k));
+    t.getContext("2d").drawImage(cv,0,0,t.width,t.height); o=t.getContext("2d").getImageData(0,0,t.width,t.height).data; free(t);
+  }
+  var rg=0, gb=0, rg2=0, gb2=0, n=0, step=cv ? 4 : 40;
+  for (var i=0;i<o.length;i+=step){ var q1=o[i]-o[i+1], q2=o[i+1]-o[i+2]; rg+=q1; gb+=q2; rg2+=q1*q1; gb2+=q2*q2; n++; }
+  return Math.sqrt(Math.max(0, rg2/n-(rg/n)*(rg/n) + gb2/n-(gb/n)*(gb/n))) < 6;
+}
+/* 흑백 칸 노출용 얼굴 마스크: 찾은 얼굴마다 부드러운 타원(귀 사이 폭의 1.3배 × 그 1.4배 높이, 가운데는 조금 위로).
+   얼굴 찾는 도구(bDet)가 없거나 얼굴이 없으면 null */
+function faceMask(ox, sx, sy, w, h){
+  if (!bDet) return null;
+  var c=document.createElement("canvas"); c.width=w; c.height=h;
+  c.getContext("2d").drawImage(ox.canvas, sx, sy, w, h, 0, 0, w, h);
+  var faces=beautyFaces(c); free(c);
+  if (!faces.length) return null;
+  var mc=document.createElement("canvas"); mc.width=w; mc.height=h;
+  var mx=mc.getContext("2d");
+  faces.forEach(function(f){
+    var cx=0, cy=0;
+    [f.e1, f.e2, f.n, f.m, f.a1, f.a2].forEach(function(p){ cx+=p.x*w/6; cy+=p.y*h/6; });
+    var dx=(f.a1.x-f.a2.x)*w, dy=(f.a1.y-f.a2.y)*h, ew=Math.sqrt(dx*dx+dy*dy), rx=ew*0.65;
+    mx.save(); mx.translate(cx, cy-ew*0.1); mx.rotate(Math.atan2(dy, dx)); mx.scale(1, 1.4);
+    var g=mx.createRadialGradient(0,0,0,0,0,rx);
+    g.addColorStop(0,"rgba(0,0,0,1)"); g.addColorStop(0.7,"rgba(0,0,0,1)"); g.addColorStop(1,"rgba(0,0,0,0)");
+    mx.fillStyle=g; mx.beginPath(); mx.arc(0,0,rx,0,Math.PI*2); mx.fill(); mx.restore();
+  });
+  var md=mx.getImageData(0,0,w,h).data; free(mc);
+  return md;
+}
 function applyAdjust(blob, a, L){
   if (!adjOn(a) || !L) return Promise.resolve(blob);
-  return createImageBitmap(blob).then(function(bm){
+  var ready = (a.exp && !bDet) ? Promise.resolve(beautyDetector()).catch(function(){}) : Promise.resolve();   // 흑백 칸 얼굴 찾기 도구
+  return ready.then(function(){ return createImageBitmap(blob); }).then(function(bm){
     var W=bm.width, H=bm.height, c=document.createElement("canvas"), t=document.createElement("canvas");
     c.width=t.width=W; c.height=t.height=H;
     var x=c.getContext("2d"), y=t.getContext("2d");
     x.drawImage(bm,0,0);
     y.filter="contrast("+(1+a.con/100)+") saturate("+(1+a.sat/100)+")";
     y.drawImage(bm,0,0); y.filter="none"; bm.close();
-    if (a.exp) adjExpose(x, y, L, a.exp);
+    if (a.exp) adjExpose(x, y, L, a.exp, blob);
     if (a.grain) grainInto(y, W, H, a.grain);
     L.slots.forEach(function(sl){
       x.save();
