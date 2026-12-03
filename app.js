@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 55,
+    version: 56,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -202,8 +202,8 @@ function defaultFilters(){
     // 흑백 = 포토샵 Camera Raw "흑백 녹색 필터 v2" 표(luts/bwgreen.js). 셀레늄 흑백(reelBwInto)이 안 예뻐서 2026-11-30 바꿨습니다(사용자 요청).
     // 인생네컷·폴라로이드·흑백 3컷 색 고르기에서 원본 바로 옆
     newFilter({id:"mono",   name:"기본흑백", smooth:48, detail:74, lut:BWG_LUT, lutAmount:100}),
-    // 그레인·글로우는 Camera Raw 숫자 그대로(그레인 양·크기·거칠기, 글로우 양). 색 표를 입힌 뒤 글로우 → 그레인 순서로 그립니다
-    newFilter({id:"monob",  name:"모노",     smooth:48, detail:74, lut:MONO01_LUT, lutAmount:100, grain:50, grainSize:50, grainRough:30, glow:20}),
+    // 색 표를 입힌 뒤 고운 그레인(grain 세기 9, grainSize 알갱이 1.3px, filmGrainInto). 글로우(glow)는 고른 그림에 없어 뺐습니다(2026-12-03)
+    newFilter({id:"monob",  name:"모노",     smooth:48, detail:74, lut:MONO01_LUT, lutAmount:100, grain:9, grainSize:1.3}),
     // 비비드 = 진한 빈티지 화보(주황빛 빨강, 깊은 파랑, 황금빛 피부, 강한 대비). 색은 표(luts/vivid01.js)가 정합니다(사용자 요청, 2026-11-26)
     // 비비드는 관리자 보정 목록에서 "손님이 고르는 보정으로 보이기"를 끄고 켭니다(사용자 요청, 2026-12-02). 옛 설정을 고치는 migrate 가 순서(1·2·3번)를 쓰니 자리는 그대로 둡니다
     newFilter({id:"vivid",  name:"비비드",   lut:VIVID_LUT, lutAmount:100}),
@@ -540,7 +540,11 @@ function migrate(cfg){
   if (cfg.version < 55) (cfg.filters || []).forEach(function(f){
     if (f.id === "monob"){ f.grain = 50; f.grainSize = 50; f.grainRough = 30; f.glow = 20; }
   });
-  if (cfg.version >= 8){ cfg.version = 55; return cfg; }
+  // 모노 그레인을 사용자가 고른 비교 그림처럼 곱게, 글로우는 뺌(포토샵 그레인 50 은 너무 깨짐, 사용자 요청 2026-12-03). 한 번만
+  if (cfg.version < 56) (cfg.filters || []).forEach(function(f){
+    if (f.id === "monob"){ f.grain = 9; f.grainSize = 1.3; delete f.grainRough; delete f.glow; }
+  });
+  if (cfg.version >= 8){ cfg.version = 56; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -2728,24 +2732,31 @@ function grainInto(y, W, H, amt){
   y.fillStyle=y.createPattern(adjGrain,"repeat"); y.fillRect(0,0,W,H);
   y.globalCompositeOperation="source-over"; y.globalAlpha=1;
 }
-/* 보정의 그레인·글로우는 사용자가 포토샵 Camera Raw 로 "모노라하지요"를 입힌 사진(견본/흑백/모노라하지요 시험/기준_*.png, 1920×1280)에 맞췄습니다(2026-12-03).
-   잰 값: 그레인은 흑백 알갱이, 거의 1px, 세기 ±15(양 50, 밝기와 상관없이 같고 아주 밝은 곳만 약해짐) — 크기 50·거칠기 30 이 이미 들어 있는 값입니다.
-   글로우는 밝기 0.8 위를 긴 쪽 1920 기준 40px 흐리게 해 screen 으로 58%(양 20). 양 외의 숫자(크기·거칠기·범위·퍼짐)는 이 값에서만 맞춘 것입니다. */
-var filmNoise = null;   // 512×512 가우스 잡음(평균 0, 표준편차 1), 한 번만 만듭니다
+/* 보정의 그레인(모노): 사용자가 고른 비교 그림 "모노라하지요 + 그레인"(견본/흑백/모노라하지요 시험/make_monora.py, 2026-12-03)과 같은 계산입니다.
+   가우스 잡음을 사진 긴 쪽 1920 기준 size(1.3)px 칸으로 만들어 부드럽게 늘리고, 밝기마다 amt × (0.35 + 0.65·sin(π·밝기)) 만큼 더합니다(9 → 중간 밝기 ±6).
+   포토샵 그레인 50(±15)은 너무 깨져서 이걸로 바꿨습니다(사용자 요청). 잡음은 크기마다 한 번 만들어 둡니다 */
+var filmNoise = null;
 function filmGrainInto(cv, amt, size){
-  var W=cv.width, H=cv.height, x=cv.getContext("2d"), im=x.getImageData(0,0,W,H), p=im.data, i, j;
-  if (!filmNoise){
-    filmNoise=new Float32Array(512*512);
-    for (i=0;i<filmNoise.length;i+=2){ var u=1-Math.random(), v=Math.random(), r=Math.sqrt(-2*Math.log(u)); filmNoise[i]=r*Math.cos(2*Math.PI*v); filmNoise[i+1]=r*Math.sin(2*Math.PI*v); }
-  }
-  var sd=amt*0.3, cell=Math.max(1, Math.round(Math.max(W,H)/1920*(size||50)/50)), tab=new Float32Array(766);   // 양 50 → ±15
-  for (i=0;i<766;i++){ var l=i/765; tab[i]=sd*(l>0.92 ? Math.max(0,(1.04-l)/0.12) : 1); }   // 아주 밝은 곳(0.92 위)만 약하게
-  for (j=0;j<H;j++){
-    var row=((j/cell|0)&511)*512, o=j*W*4;
-    for (i=0;i<W;i++, o+=4){
-      var k=tab[p[o]+p[o+1]+p[o+2]]*filmNoise[row+((cell===1 ? i : i/cell|0)&511)];
-      p[o]+=k; p[o+1]+=k; p[o+2]+=k;
+  var W=cv.width, H=cv.height, x=cv.getContext("2d"), cell=(size||1.3)*Math.max(W,H)/1920, k=1, i, j;
+  if (cell<1){ k=cell; cell=1; }   // 미리보기처럼 작은 그림: 알갱이가 1px 보다 작아지니 세기를 그만큼 줄입니다(줄여 본 것과 같게)
+  if (!filmNoise || filmNoise.W!==W || filmNoise.H!==H || W*H>1000000){   // 찍은 사진(큰 그림)은 장마다 새 알갱이, 미리보기는 같은 걸 다시 씀
+    var nw=Math.ceil(W/cell)+1, nh=Math.ceil(H/cell)+1, n=document.createElement("canvas"); n.width=nw; n.height=nh;
+    var nx=n.getContext("2d"), nd=nx.createImageData(nw,nh), q=nd.data;
+    for (i=0;i<q.length;i+=4){
+      var u=1-Math.random(), v=Math.random(), g=Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+      q[i]=q[i+1]=q[i+2]=128+g*40; q[i+3]=255;
     }
+    nx.putImageData(nd,0,0);
+    var t=document.createElement("canvas"); t.width=W; t.height=H;
+    var tx=t.getContext("2d"); tx.imageSmoothingEnabled=true; tx.drawImage(n,0,0,nw*cell,nh*cell);
+    filmNoise={ W:W, H:H, d:tx.getImageData(0,0,W,H).data };
+    free(n); free(t);
+  }
+  var gd=filmNoise.d, im=x.getImageData(0,0,W,H), p=im.data, tab=new Float32Array(766);
+  for (i=0;i<766;i++) tab[i]=amt*k/40*(0.35+0.65*Math.sin(Math.PI*i/765));
+  for (j=0;j<p.length;j+=4){
+    var d=(gd[j]-128)*tab[p[j]+p[j+1]+p[j+2]];
+    p[j]+=d; p[j+1]+=d; p[j+2]+=d;
   }
   x.putImageData(im,0,0);
 }
