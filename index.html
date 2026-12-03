@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Syne:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Jua&family=Fredoka:wght@500;600&family=Gowun+Batang:wght@400;700&family=Playfair+Display:ital,wght@1,600&family=Cinzel:wght@400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=DM+Sans:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&family=Jua&family=Fredoka:wght@500;600&family=Gowun+Batang:wght@400;700&family=Playfair+Display:ital,wght@1,600&family=Cinzel:wght@400&display=swap">
 <style>
 /* 암실(darkroom) 콘셉트: 손님 화면은 전면 뷰파인더, 관리자 화면은 좌우 2단 편집기 */
 :root{
@@ -77,7 +77,7 @@ body[data-theme=dark] .screen:not(#admin) :is(.ask,.mode-name){font-weight:300;l
 body[data-theme=studio] :is(.screen:not(#admin),#msg,#confirm){
   --ink:#F7F7F7; --panel:#FFFFFF; --panel2:#F0F0F0; --line:rgba(20,20,20,.18); --fg:#141414; --muted:#666666;
   --safelight:#141414; --lamp:#141414; --onaccent:#FFFFFF; --sel:#141414; --glow:#F7F7F7; --slot:#DCDCDC;
-  --display:'Syne','IBM Plex Sans KR',sans-serif; --body:'IBM Plex Sans KR',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;
+  --display:'DM Sans','IBM Plex Sans KR',sans-serif; --body:'IBM Plex Sans KR',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace; --radius:8px; --bradius:8px; color-scheme:light; font-weight:400}
 body[data-theme=studio] .screen:not(#admin) .eyebrow{font-family:var(--mono);letter-spacing:.14em}
 body[data-theme=studio] #brandEdit{font-family:var(--display);font-weight:700;letter-spacing:.14em;width:auto}
@@ -113,6 +113,109 @@ body[data-theme=studio] #pick .pick-side,
 body[data-theme=studio] #sticker .adj-side,
 body[data-theme=studio] #sticker .stk-side{background:#FFFFFF;border:1px solid var(--line);border-radius:8px;padding:22px 20px}
 body[data-theme=studio] #result #qrBox{background:#FFFFFF;border:1px solid var(--line);border-radius:8px;padding:18px;width:320px;margin:0}
+
+/* ── 패션 스튜디오: 3번 시안 화면 배치(사용자 요청 2026-12-03) — 모든 손님 화면 위 이름 줄·아래 바닥 줄, 단계 표시, 카드 ──
+   첫 화면은 이름 줄(#brandEdit, 길게 누르면 관리자)이 따로 있어 위 줄(#stBar)을 숨깁니다. --stTop/--stBot 은 두 줄 자리 */
+#stBar,#stFoot,.p3-cap,.shoot-info,.qr-title{display:none}
+body[data-theme=studio]{--stTop:96px;--stBot:72px}
+body[data-theme=studio] :is(#stBar,#stFoot){position:fixed;left:50%;transform:translateX(-50%);width:min(1180px,calc(100vw - 96px));z-index:20;
+  display:flex;justify-content:space-between;align-items:center;pointer-events:none;
+  font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.08em;color:#666}
+body[data-theme=studio] #stBar{top:28px;padding-bottom:14px;border-bottom:1px solid rgba(20,20,20,.18)}
+body[data-theme=studio] #stBrand{font-family:'DM Sans','IBM Plex Sans KR',sans-serif;font-size:20px;font-weight:700;letter-spacing:.12em;color:#141414}
+body[data-theme=studio] #stFoot{bottom:20px;padding-top:12px;border-top:1px solid rgba(20,20,20,.18);letter-spacing:.06em}
+body[data-theme=studio]:has(#setup:not([hidden])) #stBar,
+body[data-theme=studio]:has(#admin:not([hidden])) :is(#stBar,#stFoot){display:none}
+body[data-theme=studio] .screen:not(#admin) .ask{font-weight:600;letter-spacing:-.02em}
+body[data-theme=studio] :is(#step1Title,#pickTitle,#stkTitle)::before{display:block;margin-bottom:10px;font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.12em;color:var(--muted)}
+body[data-theme=studio] .field:has(.p3-list) #step1Title::before{content:"STEP 01 / 04 · SELECT FRAME"}
+body[data-theme=studio] #pickTitle::before{content:"STEP 02 / 04 · SELECT PHOTOS"}
+body[data-theme=studio] #stkTitle::before{content:"STEP 03 / 04 · DECORATE"}
+body[data-theme=studio] :is(#pick,#sticker,#result) .pick-timer b{font-family:var(--mono);font-weight:600;color:#141414}
+body[data-theme=studio] :is(#pick,#sticker,#result) .pick-timer.last b{color:#D32F2F}
+
+/* 첫 화면: 왼쪽 큰 미리보기 카드(아래 크기·컷 수), 오른쪽에 단계·제목·목록 */
+body[data-theme=studio] #setup{padding-bottom:var(--stBot)}
+body[data-theme=studio] #setup .field:has(.p3-list){display:grid;grid-template-columns:auto minmax(0,560px);grid-template-rows:auto auto;
+  column-gap:44px;row-gap:16px;align-content:center;justify-content:center;align-items:start}
+body[data-theme=studio] #setup .field:has(.p3-list) > .ask{grid-column:2;grid-row:1;align-self:end;text-align:left;font-size:28px}
+body[data-theme=studio] #setup #modes:has(.p3-list){display:contents}
+body[data-theme=studio] #setup .p3-big{grid-column:1;grid-row:1 / 3;align-self:center;flex-direction:column;gap:16px}
+body[data-theme=studio] #setup .p3-big .mini{height:min(50vh,600px)!important}
+body[data-theme=studio] #setup .p3-cap{display:block;margin:0;font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted)}
+body[data-theme=studio] #setup .p3-list{grid-column:2;grid-row:2;width:auto;gap:8px}
+body[data-theme=studio] #setup .p3-item .mode-name{font-size:18px;font-weight:500}
+body[data-theme=studio] #setup .p3-item .mode-sub{font-family:var(--mono);font-size:13px}
+body[data-theme=studio] #setup .p3-item{min-height:54px;padding-top:6px;padding-bottom:6px}
+body[data-theme=studio] #setup .p3-item .mini{height:min(5vh,50px)!important}
+body[data-theme=studio] #p3Go{min-height:64px;margin-top:6px;font-size:22px}
+body[data-theme=studio] #p3Go::after{content:"→"}
+
+/* 촬영: 왼쪽 카드 SHOOTING·컷 수·색감/뷰티/프레임, 오른쪽 카드 하나에 남은 시간 + 방금 찍은 사진 */
+body[data-theme=studio] #shoot{padding-top:var(--stTop);padding-bottom:var(--stBot)}
+body[data-theme=studio] #shoot .shoot-l{text-align:left}
+body[data-theme=studio] #shootCut{font-size:0;text-align:left;line-height:1}
+body[data-theme=studio] #shootCut::after{content:"SHOOTING";font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted)}
+body[data-theme=studio] #shoot .shoot-l .shoot-n{font-family:var(--display);font-size:40px;font-weight:700;color:#141414;text-align:left;margin-top:12px}
+body[data-theme=studio] #shoot .shoot-l .hint{text-align:left;font-size:16px;margin-top:14px}
+body[data-theme=studio] #shoot .shoot-l:has(#shootCut:not([hidden])) .shoot-info{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+body[data-theme=studio] .shoot-info p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+body[data-theme=studio] .shoot-info span{color:var(--muted);text-align:right}
+body[data-theme=studio] #shoot .shoot-r{top:var(--stTop);height:176px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+body[data-theme=studio] #shoot:has(#shootPv:not([hidden])) .shoot-r{border-radius:8px 8px 0 0}
+body[data-theme=studio] #shoot .shoot-r small{font-size:0}
+body[data-theme=studio] #shoot .shoot-r small::after{content:"REMAINING TIME";font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted)}
+body[data-theme=studio] #shoot .shoot-r b{font-family:var(--mono);font-size:40px;font-weight:600}
+body[data-theme=studio] #shoot .shoot-pv{top:calc(var(--stTop) + 176px);border-top:0;border-radius:0 0 8px 8px;justify-content:flex-start;
+  max-height:calc(100vh - var(--stTop) - 176px - var(--stBot))}
+body[data-theme=studio] #shoot .shoot-pv i{font-size:0;border:0;padding:0}
+body[data-theme=studio] #shoot .shoot-pv i::after{content:"LAST CAPTURE";font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted)}
+body[data-theme=studio] #shoot .shoot-pv canvas{max-height:calc(100vh - var(--stTop) - 176px - var(--stBot) - 80px)}
+
+/* 고르기: 4칸 정사각(app.js fitGrid), 번호는 작은 검정 네모, 오른쪽 카드 위 PREVIEW · 남은 시간 한 줄 */
+body[data-theme=studio] #pick{padding-top:var(--stTop);padding-bottom:var(--stBot)}
+body[data-theme=studio] #pick .pk{aspect-ratio:1;border:2px solid var(--line);border-radius:6px}
+body[data-theme=studio] #pick .pk[aria-pressed=true]{border-color:#141414}
+body[data-theme=studio] #pick .pk .no{top:8px;left:8px;min-width:28px;height:28px;border-radius:6px;background:#141414;color:#fff;font-family:var(--mono);font-size:14px;font-weight:600}
+body[data-theme=studio] #pick .pick-timer{display:flex;justify-content:space-between;align-items:center;width:100%}
+body[data-theme=studio] #pick .pick-timer small{font-size:0}
+body[data-theme=studio] #pick .pick-timer small::after{content:"PREVIEW";font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted)}
+body[data-theme=studio] #pick .pick-timer b{font-size:24px}
+@media (min-aspect-ratio:1/1){ body[data-theme=studio] #pick #pickPrev{max-height:calc(100vh - 290px - 130px)} }
+
+/* 스티커: 위·아래 줄 자리만큼 사진·스티커 칸을 줄임 */
+body[data-theme=studio] #sticker{padding-top:var(--stTop);padding-bottom:var(--stBot)}
+body[data-theme=studio] #stkImg{max-height:calc(100vh - 220px - 130px)}
+body[data-theme=studio] #sticker{gap:10px}
+body[data-theme=studio] #sticker .stk-pal{max-height:min(20vh,420px)}
+body[data-theme=studio] #sticker .stk-tabs .chip{width:70px}   /* 카드 안쪽 폭(320)에 탭 4개가 한 줄로 */
+body[data-theme=studio] #sticker .guide{font-size:16px}
+body[data-theme=studio] #sticker .pick-timer b{font-size:32px}
+body[data-theme=studio] #sticker .pick-timer small{font-size:16px}
+
+/* 결과: 왼쪽 인화 미리보기 카드, 오른쪽 카드(::before 바탕)에 단계·QR·장수·좌우 반전·인화하기 */
+body[data-theme=studio] #result{padding-top:var(--stTop);padding-bottom:var(--stBot)}
+body[data-theme=studio] .qr-title{display:block;margin:0 0 10px;font-size:15px;font-weight:600;color:#141414}
+body[data-theme=studio] #qrNote{font-size:14px;color:var(--muted);line-height:1.5}
+@media (min-aspect-ratio:1/1){
+  body[data-theme=studio] #result{grid-template-rows:auto auto auto auto auto;row-gap:10px;column-gap:72px}
+  body[data-theme=studio] #result::before{content:"";grid-column:2;grid-row:1 / 6;justify-self:stretch;align-self:stretch;margin:-24px -22px;
+    background:#FFFFFF;border:1px solid var(--line);border-radius:8px;z-index:-1}
+  body[data-theme=studio] #result::after{content:"STEP 04 / 04 · READY TO PRINT";grid-column:2;grid-row:1;justify-self:start;
+    font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted)}
+  body[data-theme=studio] #result > .eyebrow{display:none}
+  body[data-theme=studio] #resultImg{grid-row:1 / 6;max-height:calc(100vh - var(--stTop) - var(--stBot) - 40px);
+    padding:20px;background:#FFFFFF;border:1px solid var(--line);border-radius:8px;box-shadow:none}
+  body[data-theme=studio] #result #qrBox{grid-row:2;align-self:start;padding:12px}
+  body[data-theme=studio] #qtyBox{grid-column:2;grid-row:3}
+  body[data-theme=studio] #priceLine{grid-column:2;grid-row:4;font-size:13px;font-weight:500;color:var(--muted)}
+  body[data-theme=studio] #result .result-actions{grid-row:5;gap:10px}
+  body[data-theme=studio] #result .result-actions .btn{min-height:56px;font-size:20px}
+  body[data-theme=studio] #result .qty .btn{width:56px;min-width:56px;min-height:56px;font-size:28px}
+  body[data-theme=studio] #result .qty b{font-size:24px}
+}
+/* 높이 860 이하 작은 화면에서만 QR 을 150 으로(장수·가격까지 카드에 들어가게). 매장 1920×1080 은 208 그대로 */
+@media (min-aspect-ratio:1/1) and (max-height:860px){ body[data-theme=studio] #qrImg svg{width:150px;height:150px} }
 
 /* ── 공통 ─────────────────────────────── */
 .eyebrow{font-size:12px;font-weight:500;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin:0}
@@ -543,7 +646,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;
 #printMotion[hidden]{display:none}
 .pm-head,.pm-foot{display:flex;justify-content:space-between;align-items:center;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.08em;color:#666}
 .pm-head{padding-bottom:14px;border-bottom:1px solid rgba(20,20,20,.18)}
-.pm-brand{font-family:'Syne','IBM Plex Sans KR',sans-serif;font-size:19px;font-weight:700;letter-spacing:.14em;color:#141414}
+.pm-brand{font-family:'DM Sans','IBM Plex Sans KR',sans-serif;font-size:19px;font-weight:700;letter-spacing:.14em;color:#141414}
 .pm-foot{padding-top:12px;border-top:1px solid rgba(20,20,20,.18)}
 .pm-grid{flex:1;min-height:0;width:100%;max-width:1120px;margin:0 auto;display:grid;grid-template-columns:1fr 1.1fr;gap:56px;align-items:center}
 .pm-slot-stage{display:flex;flex-direction:column;align-items:center;height:min(58vh,460px)}
@@ -597,6 +700,10 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;
 <script>try{ var t0 = localStorage.getItem("self042-theme"); if (t0) document.body.dataset.theme = t0; }catch(e){}</script>
 
 <!-- 1. 손님 시작 -->
+<!-- 패션 스튜디오 화면의 위 이름 줄·아래 바닥 줄(3번 시안). 다른 디자인에서는 숨김, 이름은 app.js show() 가 채움 -->
+<div id="stBar" aria-hidden="true"><b id="stBrand">STUDIO 042</b><span>SELF-PHOTO BOOTH / ARCHIVE MONO</span></div>
+<div id="stFoot" aria-hidden="true"><span>SELF-PORTRAIT ARCHIVE · DAEJEON</span><span>STUDIO 042</span></div>
+
 <section class="screen" id="setup">
   <!-- 관리자: 이름을 길게 누르면 관리자 화면이 열립니다(README). 손님에게는 안내하지 않습니다. -->
   <div class="setup-head">
@@ -660,7 +767,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;
   </div>
   <!-- 가로 화면에서는 카메라 칸 왼쪽에 안내, 오른쪽에 남은 시간(3분, 사용자 요청) -->
   <!-- 하루필름 부스처럼: 왼쪽 CUT 숫자, 오른쪽 위 남은 시간, 오른쪽 아래 방금 찍은 사진(PREVIEW) (사용자 요청) -->
-  <div class="shoot-l"><p class="shoot-cut" id="shootCut" hidden>CUT</p><p class="shoot-n" id="shootCount"></p><p class="hint" id="shootHint">얼굴을 맞추고 촬영 시작을 누르세요</p></div>
+  <div class="shoot-l"><p class="shoot-cut" id="shootCut" hidden>CUT</p><p class="shoot-n" id="shootCount"></p><p class="hint" id="shootHint">얼굴을 맞추고 촬영 시작을 누르세요</p><div class="shoot-info" id="shootInfo"></div></div>
   <div class="shoot-r timer" id="shootTimer" hidden><small>남은 시간</small><b>2:00</b><span class="bar"><i></i></span></div>
   <!-- 뷰티: 카메라를 보면서 직접 조절한 뒤 촬영 시작(사용자 요청, 순서 색 → 뷰티 → 촬영) -->
   <div class="shoot-b" id="beautyBox" hidden>
@@ -765,6 +872,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;
   <p id="priceLine" aria-live="polite" hidden></p>
   <!-- 구글 드라이브 QR — 손님이 휴대폰으로 사진을 받습니다(app.js showQr) -->
   <div id="qrBox" hidden style="text-align:center;margin:10px 0">
+    <p class="qr-title">휴대폰 사진 저장</p>
     <div id="qrImg" style="display:inline-block;background:#fff;padding:6px;border-radius:6px;line-height:0;min-height:20px"></div>
     <p class="hint" id="qrNote" style="margin-top:6px"></p>
     <!-- QR 을 못 만든 경우에만. 인화·좌우 반전은 계속 막습니다. 처음으로 버튼은 두지 않습니다(창을 끄면 됨, 사용자 요청) -->

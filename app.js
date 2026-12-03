@@ -637,6 +637,7 @@ $("confirmYes").addEventListener("click", function(){
 
 var RESULT_LIMIT = 180000;
 function show(el){ [setupEl,shootEl,pickEl,stickerEl,resultEl,adminEl].forEach(function(s){ s.hidden = s!==el; });
+  $("stBrand").textContent = CFG.brand || "STUDIO 042";   // 패션 스튜디오 위 이름 줄
   if (el===setupEl && typeof showStep==="function"){
     frameColorId = null;   // 다음 손님은 예전 색부터
     S.copies = 1; S.partial = 0; S.told = 0;   // 장수·알림도 손님마다 처음부터
@@ -791,7 +792,9 @@ function buildModes(){
   if (cur >= list.length) cur = 0;
   var curL = list[cur], curG = orientList(curL);
   // 견본 3(사용자 요청 2026-12-02): 왼쪽 큰 미리보기 + 오른쪽 목록. 목록을 누르면 미리보기만 바뀌고, "이 프레임으로 찍기"로 넘어갑니다
-  $("modes").innerHTML = '<div class="p3-big">'+miniHtml(curG.length ? curG[0] : curL, 640)+'</div><div class="p3-list">'+
+  var capL = curG.length ? curG[0] : curL, cw = capL.canvas.w, ch = capL.canvas.h, cn = shotCount(capL);   // 미리보기 밑 "5×7 VERTICAL · 8 CUTS"(패션 스튜디오에서만 보임)
+  $("modes").innerHTML = '<div class="p3-big">'+miniHtml(capL, 640)+
+    '<p class="p3-cap">'+Math.round(Math.min(cw,ch)/300)+'×'+Math.round(Math.max(cw,ch)/300)+' '+(cw>ch ? "HORIZONTAL" : "VERTICAL")+' · '+cn+(cn>1 ? " CUTS" : " CUT")+'</p></div><div class="p3-list">'+
     list.map(function(L,i){
       var grp = orientList(L);
       if (grp.length && grp[0] !== L) return "";   // 같은 묶음의 두 번째(가로)는 줄을 따로 두지 않습니다
@@ -1867,6 +1870,8 @@ function waitRelease(n, total){
   var tc=t.getContext("2d", { willReadFrequently:true });
   $("shootHint").textContent = "릴리즈를 눌러 주세요";
   $("shootCount").textContent = (n-1)+" / "+total; $("shootCut").hidden = false;   // 찍은 장 수(0부터, 사용자 요청 2026-11-30)
+  var iL = enabledLayouts()[cur], iF = lookOf(iL) || activeFilter();   // 패션 스튜디오 왼쪽 카드의 색감·뷰티·프레임
+  $("shootInfo").innerHTML = '<p>색감<span>'+escapeHtml(iF ? iF.name : "")+'</span></p><p>뷰티<span>'+(beautyWarp() ? "ON" : "OFF")+'</span></p><p>프레임<span>'+escapeHtml(iL ? iL.name : "")+'</span></p>';
   return new Promise(function(resolve){
     var dark=false, darkAt=0, stillFrom=0, prev=null;
     (function tick(){
@@ -2455,8 +2460,9 @@ function fitGrid(){
   g.style.gridTemplateColumns=""; g.style.width="";
   if (pickEl.hidden || !n || innerWidth < innerHeight) return;
   var left=g.parentElement, guide=left.querySelector(".guide"), gap=16;
-  var cols = n <= 4 ? Math.min(2, n) : Math.ceil(n/2), rows=Math.ceil(n/cols);
-  var s0=(P.L && P.L.slots[0]) || {w:1,h:1}, ar=s0.w/s0.h;
+  var sq = CFG.theme === "studio";   // 패션 스튜디오: 한 줄 4칸 정사각(3번 시안, index.html .pk aspect-ratio:1)
+  var cols = sq ? Math.min(4, n) : n <= 4 ? Math.min(2, n) : Math.ceil(n/2), rows=Math.ceil(n/cols);
+  var s0=(P.L && P.L.slots[0]) || {w:1,h:1}, ar=sq ? 1 : s0.w/s0.h;
   var availW=left.clientWidth - 4, availH=left.clientHeight - (guide ? guide.offsetHeight + 14 + gap : 0) - 4;
   var w=Math.floor(Math.min((availW-gap*(cols-1))/cols, (availH-gap*(rows-1))/rows*ar));
   if (w < 80) return;   // 창이 아주 작으면 예전 목록(스크롤) 그대로
@@ -3458,7 +3464,7 @@ function syncPrintBtn(){
   var fixed = sent || !!S.partial;
   $("qtyMinus").disabled = fixed || copies() <= 1;
   $("qtyPlus").disabled = fixed || copies() >= MAX_COPIES;
-  b.textContent = !direct ? "인쇄" : S.printed ? "인화했습니다" : "인화";
+  b.textContent = !direct ? "인쇄" : S.printed ? "인화했습니다" : "인화하기";
   b.disabled = (direct && sent) || (!!DRIVE_URL && !S.qrOk);   // QR 이 떠야 인화할 수 있습니다(사용자 요청)
   $("mirrorBtn").hidden = !S.res;
   $("mirrorBtn").disabled = !!(S.printing || S.printed) || (!!DRIVE_URL && !S.qrOk);   // 좌우 반전도 QR 이 뜬 뒤에만
