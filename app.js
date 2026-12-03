@@ -1968,6 +1968,7 @@ $("qrRetry").addEventListener("click", function(){ if (S.qrArgs && S.qrArgs[0] =
 function freeCanvases(list){
   (list||[]).forEach(function(c){
     if (c && c.__lk){ for (var k in c.__lk.map) free(c.__lk.map[k]); c.__lk=null; }
+    if (c && c.__pc){ free(c.__pc); c.__pc=undefined; }   // 매거진 커버 미리보기용으로 오려 둔 사람
     if (c && c.width){ c.width=0; c.height=0; }
   });
 }
@@ -2160,8 +2161,10 @@ function lookCanvas(src, f, w, h){
   return out;
 }
 /* lk: 입힐 색감(없으면 사진 그대로). 카메라로 찍은 사진은 찍을 때 이미 보정이 들어가 있어 lk 를 주지 않습니다.
-   flip: 칸 안의 사진만 좌우로 뒤집습니다(결과 화면 "좌우 반전"). 프레임 글씨는 그대로입니다. */
-function renderPrint(L, shots, lk, flip){
+   flip: 칸 안의 사진만 좌우로 뒤집습니다(결과 화면 "좌우 반전"). 프레임 글씨는 그대로입니다.
+   quick: 고르기 화면 미리보기. 매거진 커버의 사람 오리기를 사진마다 한 번만 해 두고(src.__pc) 사진과 같은 자리로 옮겨 그립니다.
+   끌 때마다 인화지 전체에서 사람을 새로 찾으면 초당 12번밖에 못 그려 버벅였습니다(2026-12-03). 인화 사진은 지금처럼 인화지에서 오립니다. */
+function renderPrint(L, shots, lk, flip, quick){
   var c=document.createElement("canvas");
   c.width=L.canvas.w; c.height=L.canvas.h;
   var ctx=c.getContext("2d");
@@ -2178,11 +2181,12 @@ function renderPrint(L, shots, lk, flip){
       if (L.style === "bw"){ ctx.fillStyle = bwColor(L); ctx.fillRect(0,0,c.width,c.height); }
       if (L.style === "camera") drawCamBack(ctx, L);
 
-      var look = lk || activeFilter();
+      var look = lk || activeFilter(), cuts = [];
       L.slots.forEach(function(s){
         var src = shots[s.shot % shots.length];
         if (!src) return;
         if (lk) src = lookCanvas(src, lk, s.w, s.h);
+        if (quick && under && seg) cuts.push({ src:src, s:s });
         // r: 사진 모서리 둥글기(흑백 3컷 띠). 칸 모양으로 잘라 그립니다.
         if (s.r){ ctx.save(); roundPath(ctx, s.x, s.y, s.w, s.h, s.r); ctx.clip(); }
         if (flip){ ctx.save(); ctx.translate(2*s.x+s.w, 0); ctx.scale(-1, 1); }
@@ -2194,9 +2198,19 @@ function renderPrint(L, shots, lk, flip){
       });
       // 사진 바로 위에 제호 그림, 그 위에 사람만 오린 사진(매거진 커버: 글씨가 사람 뒤로)
       if (under){
-        var person = seg ? personCut(seg, c) : null;
+        var person = (seg && !quick) ? personCut(seg, c) : null;
         ctx.drawImage(under.img, 0,0, c.width, c.height);
         if (person){ ctx.drawImage(person, 0, 0); free(person); }
+        cuts.forEach(function(k){   // 미리보기: 사진에서 오려 둔 사람을 사진과 같은 자리·배율·뒤집기·모서리로
+          if (k.src.__pc === undefined) k.src.__pc = personCut(seg, k.src);
+          var pc = k.src.__pc, s = k.s, b = coverBox(k.src, s.w, s.h);
+          if (!pc) return;
+          ctx.save();
+          if (s.r){ roundPath(ctx, s.x, s.y, s.w, s.h, s.r); ctx.clip(); }
+          if (flip){ ctx.translate(2*s.x+s.w, 0); ctx.scale(-1, 1); }
+          ctx.drawImage(pc, b.sx, b.sy, b.cw, b.ch, s.x, s.y, s.w, s.h);
+          ctx.restore();
+        });
       }
       if (L.style === "film") drawFilmText(ctx, L);
 
@@ -2320,7 +2334,7 @@ function renderPick(){
   var shots=[]; for (var k=0;k<P.need;k++) shots.push(S.shots[P.picks[k]]);
   var token=++P.token;
   function next(){ P.busy=false; if (P.again) renderPick(); }
-  renderPrint(P.L, shots, P.look).then(function(blob){
+  renderPrint(P.L, shots, P.look, false, true).then(function(blob){
     if (token===P.token){   // 그사이 고르기 화면을 닫았으면 버립니다
       if (P.url) URL.revokeObjectURL(P.url);
       P.url=URL.createObjectURL(blob); $("pickPrev").src=P.url;
