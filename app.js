@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 50,
+    version: 51,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -17,7 +17,7 @@ function defaultConfig(){
     // 인화 맥 주소(relay)는 엡손 인화에 씁니다. 인스탁스 와이드 프레임은 2026-12-02 에 뺐습니다(사용자 요청, 인스탁스 코드는 남아 있지만 쓰지 않음).
     instax: { relay:"", live:false },
     shootMode: "pick",   // 한 팀 10장 찍고 골라 넣기(사용자 요청)
-    theme: "dark",       // 손님 화면 디자인: light 밝음 / vintage 빈티지 / dark 다크 시크 (관리자에서 고름, 사용자 요청)
+    theme: "studio",     // 손님 화면 디자인: studio 패션 스튜디오 / light 밝음 / vintage 빈티지 / dark 다크 시크 (관리자에서 고름, 사용자 요청)
     filters: defaultFilters(),
     backgrounds: [],     // 배경 목록 {id,name,h,v}
     bgId: null,          // 지금 고른 배경 (모든 인화 방식이 함께 씁니다)
@@ -489,7 +489,9 @@ function migrate(cfg){
   if (cfg.version < 50) (cfg.layouts || []).forEach(function(l){
     if (l.id === "magB") defaultConfig().layouts.forEach(function(d){ if (d.id === "magB") l.texts = d.texts; });
   });
-  if (cfg.version >= 8){ cfg.version = 50; return cfg; }
+  // 손님 화면을 아카이브 모노 & 클린(패션 스튜디오) 디자인으로(사용자 요청 2026-12-03). 한 번만
+  if (cfg.version < 51) cfg.theme = "studio";
+  if (cfg.version >= 8){ cfg.version = 51; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -3205,48 +3207,45 @@ function openPrintMotion(L, blob, onHome, accepted){
   blob = blob || S.blob;
   var kind = L && PRINT_MOTION[L.id]; if (!kind || !blob) return false;
   closePrintMotion();
-  var el=$("printMotion");
-  el.className="pm-"+kind;
-  el.innerHTML='<div class="pm-stage"><i class="pm-bg"></i><canvas class="pm-cv" aria-label="인화 사진이 나오는 모습"></canvas></div><i class="pm-flash"></i>'+
-    '<div class="pm-side"><p class="pm-status" role="status">인화 중입니다.<br>카운터로 이동하세요</p></div>';
+  var el=$("printMotion"), n=copies(), pad=("0"+n).slice(-2), copyTxt=pad+" "+(n>1 ? "COPIES" : "COPY");
+  el.className="pm-flat";
+  el.innerHTML=
+    '<div class="pm-head"><span class="pm-brand">'+escapeHtml(CFG.brand||"STUDIO 042")+'</span><span>ARCHIVE MONO · '+copyTxt+'</span></div>'+
+    '<div class="pm-grid">'+
+      '<div class="pm-slot-stage">'+
+        '<div class="pm-slot-housing"><div class="pm-slot-label">OUTPUT SLOT · '+escapeHtml(CFG.brand||"STUDIO 042")+'</div><div class="pm-slot-line"></div></div>'+
+        '<div class="pm-print-mask"><img class="pm-print-img" alt="인화 사진"></div>'+
+      '</div>'+
+      '<div class="pm-card">'+
+        '<div class="pm-step">STEP 04 / 04 · '+copyTxt+'</div>'+
+        '<h2 class="pm-title" role="status">사진을 인화하고<br>있습니다</h2>'+
+        '<p class="pm-sub">잠시만 기다려 주세요. 출력이 완료되면 카운터에서 바로 받아가실 수 있습니다.</p>'+
+        '<div class="pm-bar-wrap">'+
+          '<div class="pm-bar-track"><div class="pm-bar-fill"></div></div>'+
+          '<div class="pm-bar-meta"><span class="pm-pct">0%</span><span class="pm-sec">00:0'+PM_SEC+'</span></div>'+
+        '</div>'+
+        '<div class="pm-badge">PROCESSING · PRINTING IN PROGRESS</div>'+
+      '</div>'+
+    '</div>'+
+    '<div class="pm-foot"><span>SELF-PORTRAIT ARCHIVE · DAEJEON</span><span>STUDIO 042</span></div>';
   el.hidden=false;
-  var cv=el.querySelector(".pm-cv"), u=Math.max(innerWidth/1920, innerHeight/1088), dpr=Math.min(window.devicePixelRatio||1, 1.5);
-  el.style.setProperty("--u", u+"px");
-  cv.width=Math.round(1920*u*dpr); cv.height=Math.round(1088*u*dpr);
-  var me=pm={ ok:!!accepted, done:false, k:u*dpr, url:URL.createObjectURL(blob), video:null, layer:null, shot:null, frame:null, raf:0, timer:0, onHome:onHome };
-  if (kind==="printer"){
-    me.video=document.createElement("video"); me.video.muted=true; me.video.playsInline=true; me.video.preload="auto"; me.video.src=pmVideoUrl;
-    me.layer=document.createElement("canvas"); me.layer.width=cv.width; me.layer.height=cv.height;
-    if (me.video.requestVideoFrameCallback){   // 새 장면이 나올 때마다 그림과 장면 번호를 함께 떠 둡니다
-      me.shot=document.createElement("canvas"); me.shot.width=1280; me.shot.height=720;
-      me.video.requestVideoFrameCallback(function grab(now, m){
-        if (pm!==me) return;
-        me.shot.getContext("2d").drawImage(me.video,0,0,1280,720); me.frame=Math.round(m.mediaTime*24);
-        me.video.requestVideoFrameCallback(grab);
-      });
-    }
-  }
-  var img=new Image();
-  img.onload=function(){
+  var me=pm={ ok:!!accepted, done:false, url:URL.createObjectURL(blob), video:null, raf:0, timer:0, onHome:onHome };
+  var imgEl=el.querySelector(".pm-print-img"), fillEl=el.querySelector(".pm-bar-fill"), pctEl=el.querySelector(".pm-pct"), secEl=el.querySelector(".pm-sec");
+  imgEl.onload=function(){
     if (pm!==me) return;
-    // 가로 인화는 용지 방향대로 세로로 돌립니다(얼굴 위쪽이 오른쪽). 화면 크기에 맞춰 미리 줄여 둡니다
-    var wide=img.width>img.height, iw=wide ? img.height : img.width, ih=wide ? img.width : img.height;
-    var sc=Math.min(1, 1400/ih), paper=document.createElement("canvas"); paper.width=Math.round(iw*sc); paper.height=Math.round(ih*sc);
-    var g=paper.getContext("2d");
-    if (wide){ g.translate(paper.width,0); g.rotate(Math.PI/2); g.drawImage(img,0,0,paper.height,paper.width); }
-    else g.drawImage(img,0,0,paper.width,paper.height);
-    var x=cv.getContext("2d"), t0=performance.now();
-    if (me.video){ var pl=me.video.play(); if (pl) pl.catch(function(){}); }
+    var t0=performance.now();
     (function tick(){
       if (pm!==me) return;
-      var t=(performance.now()-t0)/1000;
-      x.setTransform(1,0,0,1,0,0); x.clearRect(0,0,cv.width,cv.height); x.setTransform(me.k,0,0,me.k,0,0);
-      PM_DRAW[kind](x, Math.min(t,PM_SEC), paper);
-      if (t>=PM_SEC){ pmFinish(); return; }   // 프린터 대답을 기다리지 않습니다(인스탁스는 다 뽑을 때까지 1분 가까이 걸림, 사용자 요청 B)
+      var elapsed=(performance.now()-t0)/1000, u=Math.min(1, elapsed/PM_SEC), eased=1-Math.pow(1-u, 3);
+      imgEl.style.transform="translateY("+(-105 + eased*112)+"%)";
+      fillEl.style.width=Math.round(u*100)+"%";
+      pctEl.textContent=Math.round(u*100)+"%";
+      secEl.textContent="00:0"+Math.max(0, Math.ceil(PM_SEC-elapsed));
+      if (u>=1){ pmFinish(); return; }
       me.raf=requestAnimationFrame(tick);
     })();
   };
-  img.src=me.url;
+  imgEl.src=me.url;
   return true;
 }
 function pmFinish(){
@@ -3254,7 +3253,9 @@ function pmFinish(){
   me.done=true;
   var el=$("printMotion");
   el.classList.add("pm-done");
-  el.querySelector(".pm-status").innerHTML="인화 중입니다.<br>카운터로 이동하세요";   // 끝까지 같은 문구(사용자 요청)
+  el.querySelector(".pm-title").innerHTML="인화가<br>완료되었습니다";
+  el.querySelector(".pm-sub").textContent="카운터로 이동해 출력된 사진을 받아가 주세요.";
+  el.querySelector(".pm-badge").textContent="✓ 인화 완료 · 카운터에서 받아가세요";
   me.timer=setTimeout(function(){ var go=me.onHome; if (go) go(); closePrintMotion(); }, PM_HOME_MS);
 }
 function closePrintMotion(){
@@ -3510,7 +3511,7 @@ $("admClose").addEventListener("click", function(){
 /* ── 화면 디자인 ─────────────────────────
    손님 화면의 색·글씨만 바꿉니다(index.html 의 body[data-theme] 규칙). 저장된 값이 없거나 틀리면 다크 시크. */
 function setTheme(t){
-  if (["light","vintage","dark"].indexOf(t) < 0) t = "dark";
+  if (["studio","light","vintage","dark"].indexOf(t) < 0) t = "studio";
   CFG.theme = t;
   document.body.dataset.theme = t;
   try { localStorage.setItem("self042-theme", t); } catch(e){}   // 다음에 켤 때 설정을 읽기 전부터 이 디자인으로(index.html)
