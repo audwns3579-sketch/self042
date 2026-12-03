@@ -2249,11 +2249,15 @@ function lookCanvas(src, f, w, h){
    flip: 칸 안의 사진만 좌우로 뒤집습니다(결과 화면 "좌우 반전"). 프레임 글씨는 그대로입니다.
    quick: 고르기 화면 미리보기. 매거진 커버의 사람 오리기를 사진마다 한 번만 해 두고(src.__pc) 사진과 같은 자리로 옮겨 그립니다.
    끌 때마다 인화지 전체에서 사람을 새로 찾으면 초당 12번밖에 못 그려 버벅였습니다(2026-12-03). 인화 사진은 지금처럼 인화지에서 오립니다. */
+/* quick: 고르기 화면 미리보기. 긴 쪽 PREVIEW_LONG 으로 작게 그립니다(부스 PC 에서 누를 때마다 1~2초 걸리던 것, 사용자 요청 2026-12-03).
+   그리는 좌표는 그대로 인화지(L.canvas) 기준이고 ctx.scale 로 줄입니다. 인화용은 원래 크기 그대로입니다. */
+var PREVIEW_LONG = 1000;
 function renderPrint(L, shots, lk, flip, quick){
-  var c=document.createElement("canvas");
-  c.width=L.canvas.w; c.height=L.canvas.h;
+  var c=document.createElement("canvas"), W=L.canvas.w, H=L.canvas.h, k=quick ? Math.min(1, PREVIEW_LONG/Math.max(W,H)) : 1;
+  c.width=Math.round(W*k); c.height=Math.round(H*k);
   var ctx=c.getContext("2d");
-  ctx.fillStyle="#FFFFFF"; ctx.fillRect(0,0,c.width,c.height);
+  ctx.scale(k, k);
+  ctx.fillStyle="#FFFFFF"; ctx.fillRect(0,0,W,H);
 
   return Promise.all([getImage(bgKeyFor(L)), frameImage(L),
                       (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve(),
@@ -2261,9 +2265,9 @@ function renderPrint(L, shots, lk, flip, quick){
                       L.underSrc ? personSegmenter() : null])
     .then(function(r){
       var bg=r[0], fr=r[1], under=r[3], seg=r[4];
-      if (bg) ctx.drawImage(bg.img, 0,0, c.width, c.height);
+      if (bg) ctx.drawImage(bg.img, 0,0, W, H);
       if (L.style === "film") drawFilmBack(ctx, L);
-      if (L.style === "bw"){ ctx.fillStyle = bwColor(L); ctx.fillRect(0,0,c.width,c.height); }
+      if (L.style === "bw"){ ctx.fillStyle = bwColor(L); ctx.fillRect(0,0,W,H); }
       if (L.style === "camera") drawCamBack(ctx, L);
 
       var look = lk || activeFilter(), cuts = [];
@@ -2284,7 +2288,7 @@ function renderPrint(L, shots, lk, flip, quick){
       // 사진 바로 위에 제호 그림, 그 위에 사람만 오린 사진(매거진 커버: 글씨가 사람 뒤로)
       if (under){
         var person = (seg && !quick) ? personCut(seg, c) : null;
-        ctx.drawImage(under.img, 0,0, c.width, c.height);
+        ctx.drawImage(under.img, 0,0, W, H);
         if (person){ ctx.drawImage(person, 0, 0); free(person); }
         cuts.forEach(function(k){   // 미리보기: 사진에서 오려 둔 사람을 사진과 같은 자리·배율·뒤집기·모서리로
           if (k.src.__pc === undefined) k.src.__pc = personCut(seg, k.src);
@@ -2301,7 +2305,7 @@ function renderPrint(L, shots, lk, flip, quick){
 
       if (L.cut && L.cut.on){
         ctx.strokeStyle=cutColor(L); ctx.lineWidth=2; ctx.setLineDash([11,11]);
-        ctx.beginPath(); ctx.moveTo(L.cut.x,40); ctx.lineTo(L.cut.x, c.height-40); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(L.cut.x,40); ctx.lineTo(L.cut.x, H-40); ctx.stroke();
         ctx.setLineDash([]);
       }
 
@@ -2318,9 +2322,9 @@ function renderPrint(L, shots, lk, flip, quick){
       };
       // over 가 있는 글자(매거진 커버 날짜)는 프레임 그림 위에, 나머지는 예전처럼 그림 아래에 그립니다
       L.texts.forEach(function(t){ if (!t.over) drawText(t); });
-      if (fr) ctx.drawImage(fr.img, 0,0, c.width, c.height);
+      if (fr) ctx.drawImage(fr.img, 0,0, W, H);
       L.texts.forEach(function(t){ if (t.over) drawText(t); });
-      return new Promise(function(res){ c.toBlob(function(o){ free(c); res(o); },"image/jpeg",0.95); });   // 다 만든 인화지 캔버스는 바로 비웁니다
+      return new Promise(function(res){ c.toBlob(function(o){ free(c); res(o); },"image/jpeg",quick ? 0.9 : 0.95); });   // 다 만든 인화지 캔버스는 바로 비웁니다
     });
 }
 function setPrintPage(L){
