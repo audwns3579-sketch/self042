@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 54,
+    version: 55,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -173,11 +173,11 @@ function defaultConfig(){
 var BW05_LUT = { id:"bw05", name:"흑백 05", kind:"cube", size:33, builtin:"BW05_LUT_DATA" };
 var BWG_LUT = { id:"bwgreen", name:"흑백 녹색 필터", kind:"cube", size:33, builtin:"BWG_LUT_DATA" };   // luts/bwgreen.js
 // 색 고르기: 원본 · 기본흑백 · 비비드(설정에서 끄고 켬, 꺼 두면 안 보입니다). 로우흑백·시네마·flash·빈티지흑백·썸머는 2026-12-02 에 지웠습니다(사용자 요청)
-// 모노 = 검정을 띄운 매트 흑백 + 고운 그레인(luts/mono01.js, 사용자 요청 2026-12-03)
+// 모노 = 사용자 Camera Raw 프리셋 "모노라하지요"(따뜻한 흑백 + 그레인 + 글로우, luts/mono01.js, 사용자 요청 2026-12-03)
 function LOOKS(){ return [ {id:"none", name:"원본"}, {id:"mono", name:"기본흑백"}, {id:"monob", name:"모노"}, {id:"vivid", name:"비비드"} ]; }
 // 인스탁스 와이드는 비비드·모노 없이 원본 · 기본흑백만(사용자 요청 2026-12-02, 인스탁스 밝기는 따로 맞춰 둠)
 function INSTAX_LOOKS(){ return LOOKS().filter(function(l){ return l.id !== "vivid" && l.id !== "monob"; }); }
-var MONO01_LUT = { id:"mono01", name:"모노", kind:"cube", size:33, builtin:"MONO01_LUT_DATA" };   // luts/mono01.js (견본/흑백/모노 시험/make_mono_lut.py)
+var MONO01_LUT = { id:"mono01", name:"모노", kind:"cube", size:33, builtin:"MONO01_LUT_DATA" };   // luts/mono01.js (견본/흑백/모노라하지요 시험/make_monora_lut.py)
 var VIVID_LUT = { id:"vivid01", name:"비비드", kind:"cube", size:33, builtin:"VIVID01_LUT_DATA" };   // luts/vivid01.js (진한 빈티지 화보 느낌, 사용자 요청)
 // 프레임별 추천 색감 표(luts/framelooks.js, 견본 mock/looksA.html 과 같은 숫자, 사용자 요청 2026-12-02)
 var HWASA_LUT = { id:"hwasa01", name:"화사", kind:"cube", size:33, builtin:"HWASA_LUT_DATA" };
@@ -202,8 +202,8 @@ function defaultFilters(){
     // 흑백 = 포토샵 Camera Raw "흑백 녹색 필터 v2" 표(luts/bwgreen.js). 셀레늄 흑백(reelBwInto)이 안 예뻐서 2026-11-30 바꿨습니다(사용자 요청).
     // 인생네컷·폴라로이드·흑백 3컷 색 고르기에서 원본 바로 옆
     newFilter({id:"mono",   name:"기본흑백", smooth:48, detail:74, lut:BWG_LUT, lutAmount:100}),
-    // grain: 색 표를 입힌 뒤 고운 알갱이(0~100, 30 ≈ 중간 밝기에서 ±7)
-    newFilter({id:"monob",  name:"모노",     smooth:48, detail:74, lut:MONO01_LUT, lutAmount:100, grain:30}),
+    // 그레인·글로우는 Camera Raw 숫자 그대로(그레인 양·크기·거칠기, 글로우 양). 색 표를 입힌 뒤 글로우 → 그레인 순서로 그립니다
+    newFilter({id:"monob",  name:"모노",     smooth:48, detail:74, lut:MONO01_LUT, lutAmount:100, grain:50, grainSize:50, grainRough:30, glow:20}),
     // 비비드 = 진한 빈티지 화보(주황빛 빨강, 깊은 파랑, 황금빛 피부, 강한 대비). 색은 표(luts/vivid01.js)가 정합니다(사용자 요청, 2026-11-26)
     // 비비드는 관리자 보정 목록에서 "손님이 고르는 보정으로 보이기"를 끄고 켭니다(사용자 요청, 2026-12-02). 옛 설정을 고치는 migrate 가 순서(1·2·3번)를 쓰니 자리는 그대로 둡니다
     newFilter({id:"vivid",  name:"비비드",   lut:VIVID_LUT, lutAmount:100}),
@@ -536,7 +536,11 @@ function migrate(cfg){
   // 9컷 프레임을 맨 뒤에 넣습니다(사용자 요청 2026-12-03). 한 번만
   if (cfg.version < 54 && cfg.layouts && !cfg.layouts.some(function(l){ return l.id === "grid9"; }))
     cfg.layouts = cfg.layouts.concat(defaultConfig().layouts.filter(function(d){ return d.id === "grid9"; }));
-  if (cfg.version >= 8){ cfg.version = 54; return cfg; }
+  // 모노를 사용자 프리셋 "모노라하지요"로 바꿈: 표(luts/mono01.js)는 이름이 같고, 그레인·글로우 숫자만 고칩니다(사용자 요청 2026-12-03). 한 번만
+  if (cfg.version < 55) (cfg.filters || []).forEach(function(f){
+    if (f.id === "monob"){ f.grain = 50; f.grainSize = 50; f.grainRough = 30; f.glow = 20; }
+  });
+  if (cfg.version >= 8){ cfg.version = 55; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -1669,7 +1673,8 @@ function drawLook(out, src, f, mirror, slim){
   if (f.reelbw) reelBwInto(out);
   overlayInto(ox, W, H, f);
   lutInto(out, f);        // 가져온 색감 파일(*.cube *.xmp *.acv)
-  if (f.grain) grainInto(ox, W, H, f.grain);
+  if (f.glow) glowInto(out, f.glow);
+  if (f.grain) grainInto(ox, W, H, f.grain, f.grainSize, f.grainRough);
 }
 
 /* 실시간 미리보기 — 비디오를 작게 줄여 매 프레임 drawLook 으로 그립니다.
@@ -2711,17 +2716,37 @@ var ADJ = [ {k:"exp", n:"노출", min:-50, max:50}, {k:"con", n:"대비", min:-5
 function adjZero(){ return { exp:0, con:0, sat:0, grain:0 }; }
 function adjOn(a){ return !!a && (a.exp || a.con || a.sat || a.grain); }
 var adjGrain = null;
-// 그레인(0~100)을 overlay 로 덮습니다. 스티커 화면 조정과 보정(f.grain, 예: 모노)이 같이 씁니다
-function grainInto(y, W, H, amt){
+// 그레인(0~100)을 overlay 로 덮습니다. 스티커 화면 조정과 보정(f.grain, 예: 모노)이 같이 씁니다.
+// size(Camera Raw 크기, 0~100)가 있으면 알갱이를 사진 긴 쪽 1920 기준 0.5 + size/50 px 로 키우고(50 → 1.5px),
+// rough(거칠기)만큼 2.5배 굵은 알갱이를 한 겹 더 섞어 고르지 않게 합니다
+function grainInto(y, W, H, amt, size, rough){
   if (!adjGrain){
     adjGrain=document.createElement("canvas"); adjGrain.width=adjGrain.height=256;
     var gx=adjGrain.getContext("2d"), id=gx.createImageData(256,256), d=id.data, seed=7;
     for (var i=0;i<d.length;i+=4){ seed=(seed*1103515245+12345)%2147483648; var v=128+(seed/2147483648-0.5)*150; d[i]=d[i+1]=d[i+2]=v; d[i+3]=255; }
     gx.putImageData(id,0,0);
   }
-  y.globalCompositeOperation="overlay"; y.globalAlpha=amt/100*0.5;
-  y.fillStyle=y.createPattern(adjGrain,"repeat"); y.fillRect(0,0,W,H);
+  var a=amt/100*0.5, sc=size ? Math.max(W,H)/1920*(0.5+size/50) : 1;
+  function layer(k, al){
+    var p=y.createPattern(adjGrain,"repeat");
+    if (k!==1 && p.setTransform) p.setTransform(new DOMMatrix([k,0,0,k,0,0]));
+    y.globalAlpha=al; y.fillStyle=p; y.fillRect(0,0,W,H);
+  }
+  y.globalCompositeOperation="overlay";
+  layer(sc, rough ? a*(1-rough/200) : a);
+  if (rough) layer(sc*2.5, a*rough/100);
   y.globalCompositeOperation="source-over"; y.globalAlpha=1;
+}
+/* 글로우(Camera Raw 글로우 양 0~100, 범위·퍼짐 50 기준): 밝기 0.65 위만 뽑아 사진 긴 쪽의 1.4% 만큼 흐리게 한 뒤 screen 으로 덮습니다.
+   ctx.filter 가 안 되는 브라우저(iOS 17 아래)에서는 건너뜁니다 */
+function glowInto(cv, amt){
+  if (!ctxFilterWorks()) return;
+  var W=cv.width, H=cv.height, t=document.createElement("canvas"), th=0.65;
+  var c=2/(1-th)-1, k=1/((1-th)*c), r=Math.max(1, Math.round(Math.max(W,H)*0.014));   // brightness(k) contrast(c): th → 0, 1 → 1
+  t.width=W; t.height=H;
+  var x=t.getContext("2d"); x.filter="brightness("+k+") contrast("+c+") blur("+r+"px)"; x.drawImage(cv,0,0);
+  var o=cv.getContext("2d"); o.save(); o.globalCompositeOperation="screen"; o.globalAlpha=Math.min(1, amt/100*1.5); o.drawImage(t,0,0); o.restore();
+  free(t);
 }
 /* 노출 곡선: 128 → 128 + 0.8×노출(+50 → 168, −50 → 88), 0·255 는 그대로 */
 function adjCurve(v){
