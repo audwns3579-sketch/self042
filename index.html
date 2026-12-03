@@ -103,7 +103,7 @@ body[data-theme=studio] #setup .p3-item{background:#FFFFFF;padding:12px 20px}
 body[data-theme=studio] #setup .p3-item[aria-pressed=true]{background:#141414;color:#FFFFFF}
 
 /* 촬영 화면 좌·우·미리보기 흰색 8px 카드 */
-body[data-theme=studio] #shoot :is(.shoot-l,.shoot-r,.shoot-pv,.shoot-b){background:#FFFFFF;border:1px solid var(--line);border-radius:8px;padding:20px 18px}
+body[data-theme=studio] #shoot :is(.shoot-l,.shoot-r,.shoot-pv,.shoot-cb){background:#FFFFFF;border:1px solid var(--line);border-radius:8px;padding:20px 18px}
 body[data-theme=studio] #shoot .shoot-r{padding:18px 20px}
 body[data-theme=studio] #shoot .shoot-pv{top:calc(7vh + 196px);bottom:auto;max-height:52vh}
 body[data-theme=studio] #shoot .shoot-pv canvas{max-height:38vh}
@@ -127,10 +127,9 @@ body[data-theme=studio] #stFoot{bottom:20px;padding-top:12px;border-top:1px soli
 body[data-theme=studio]:has(#setup:not([hidden])) #stBar,
 body[data-theme=studio]:has(#admin:not([hidden])) :is(#stBar,#stFoot){display:none}
 body[data-theme=studio] .screen:not(#admin) .ask{font-weight:600;letter-spacing:-.02em}
-body[data-theme=studio] :is(#step1Title,#pickTitle,#stkTitle)::before{display:block;margin-bottom:10px;font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.12em;color:var(--muted)}
-body[data-theme=studio] .field:has(.p3-list) #step1Title::before{content:"STEP 01 / 04 · SELECT FRAME"}
-body[data-theme=studio] #pickTitle::before{content:"STEP 02 / 04 · SELECT PHOTOS"}
-body[data-theme=studio] #stkTitle::before{content:"STEP 03 / 04 · DECORATE"}
+body[data-theme=studio] :is(#step1Title,#pickTitle)::before{display:block;margin-bottom:10px;font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.12em;color:var(--muted)}
+body[data-theme=studio] .field:has(.p3-list) #step1Title::before{content:"STEP 01 / 06 · SELECT FRAME"}
+body[data-theme=studio] #pickTitle::before{content:"STEP 03 / 06 · SELECT " attr(data-need) " PHOTOS"}   /* data-need 는 app.js refreshPick */
 body[data-theme=studio] :is(#pick,#sticker,#result) .pick-timer b{font-family:var(--mono);font-weight:600;color:#141414}
 body[data-theme=studio] :is(#pick,#sticker,#result) .pick-timer.last b{color:#D32F2F}
 
@@ -166,6 +165,17 @@ body[data-theme=studio] #shoot:has(#shootPv:not([hidden])) .shoot-r{border-radiu
 body[data-theme=studio] #shoot .shoot-r small{font-size:0}
 body[data-theme=studio] #shoot .shoot-r small::after{content:"REMAINING TIME";font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted)}
 body[data-theme=studio] #shoot .shoot-r b{font-family:var(--mono);font-size:40px;font-weight:600}
+body[data-theme=studio] #shoot .shoot-r:has(#beautyGo:not([hidden])){height:auto;padding:20px 18px}
+body[data-theme=studio] #shoot .cb-hint{font-size:13px}
+body[data-theme=studio] :is(#beautyGo,#stkDone)::after{content:"→"}
+body[data-theme=studio] #shoot .shoot-cb{gap:16px}
+body[data-theme=studio] #shoot .shoot-cb::before{content:"COLOR & BEAUTY";font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted)}
+body[data-theme=studio] #shoot .shoot-cb .beauty-title{font-size:15px;font-weight:600;text-align:left;letter-spacing:0}
+body[data-theme=studio] #shoot .shoot-cb .shoot-b{gap:12px}
+body[data-theme=studio] #colorBox:not([hidden]) + #beautyBox{border-top:1px solid var(--line);padding-top:16px}
+body[data-theme=studio] #liveLooks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+body[data-theme=studio] #liveLooks .chip{min-height:56px;font-size:18px}
+body[data-theme=studio] #beautyReset{min-height:44px;font-size:15px}
 body[data-theme=studio] #shoot .shoot-pv{top:calc(var(--stTop) + 176px);border-top:0;border-radius:0 0 8px 8px;justify-content:flex-start;
   max-height:calc(100vh - var(--stTop) - 176px - var(--stBot))}
 body[data-theme=studio] #shoot .shoot-pv i{font-size:0;border:0;padding:0}
@@ -185,13 +195,25 @@ body[data-theme=studio] #pick .pick-timer b{font-size:24px}
 
 /* 스티커: 위·아래 줄 자리만큼 사진·스티커 칸을 줄임 */
 body[data-theme=studio] #sticker{padding-top:var(--stTop);padding-bottom:var(--stBot)}
-body[data-theme=studio] #stkImg{max-height:calc(100vh - 220px - 130px)}
-body[data-theme=studio] #sticker{gap:10px}
+body[data-theme=studio] #stkTitle{display:none}
+body[data-theme=studio] #sticker{display:grid;grid-template-columns:auto auto auto;grid-template-rows:auto auto;column-gap:44px;row-gap:0;align-content:center;justify-content:center}
+body[data-theme=studio] #sticker .stk-body{display:contents}
+body[data-theme=studio] #sticker .adj-side{grid-column:1;grid-row:1 / 3;align-self:center}
+/* 가운데 카드: 좌표를 쓰는 손잡이 층이 어긋나지 않게 여백 대신 흰 outline + 1px 테두리(box-shadow) */
+body[data-theme=studio] #sticker .stk-frame{grid-column:2;grid-row:1 / 3;align-self:center;border-radius:4px;outline:20px solid #FFFFFF;box-shadow:0 0 0 21px var(--line)}
+body[data-theme=studio] #stkImg{max-height:calc(100vh - var(--stTop) - var(--stBot) - 80px);box-shadow:none}
+body[data-theme=studio] #stkTimer{grid-column:3;grid-row:1;align-self:end;display:flex;justify-content:space-between;align-items:center;
+  background:#FFFFFF;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;padding:18px 20px 4px}
+body[data-theme=studio] #stkTimer small{font-size:0}
+body[data-theme=studio] #stkTimer small::after{content:"STICKERS";font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted)}
+body[data-theme=studio] #sticker .stk-side{grid-column:3;grid-row:2;align-self:start;border-top:0;border-radius:0 0 8px 8px;padding-top:12px}
+body[data-theme=studio] #adjPane .adj-head h3{font-size:0}
+body[data-theme=studio] #adjPane .adj-head h3::after{content:"ADJUST";font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.12em;color:var(--muted)}
+body[data-theme=studio] #adjReset{background:none;border:0;font-family:var(--mono);font-size:13px;color:var(--muted);min-height:40px;padding:0 4px}
 body[data-theme=studio] #sticker .stk-pal{max-height:min(20vh,420px)}
 body[data-theme=studio] #sticker .stk-tabs .chip{width:70px}   /* 카드 안쪽 폭(320)에 탭 4개가 한 줄로 */
 body[data-theme=studio] #sticker .guide{font-size:16px}
-body[data-theme=studio] #sticker .pick-timer b{font-size:32px}
-body[data-theme=studio] #sticker .pick-timer small{font-size:16px}
+body[data-theme=studio] #sticker .pick-timer b{font-size:20px}
 
 /* 결과: 왼쪽 인화 미리보기 카드, 오른쪽 카드(::before 바탕)에 단계·QR·장수·좌우 반전·인화하기 */
 body[data-theme=studio] #result{padding-top:var(--stTop);padding-bottom:var(--stBot)}
@@ -201,7 +223,7 @@ body[data-theme=studio] #qrNote{font-size:14px;color:var(--muted);line-height:1.
   body[data-theme=studio] #result{grid-template-rows:auto auto auto auto auto;row-gap:10px;column-gap:72px}
   body[data-theme=studio] #result::before{content:"";grid-column:2;grid-row:1 / 6;justify-self:stretch;align-self:stretch;margin:-24px -22px;
     background:#FFFFFF;border:1px solid var(--line);border-radius:8px;z-index:-1}
-  body[data-theme=studio] #result::after{content:"STEP 04 / 04 · READY TO PRINT";grid-column:2;grid-row:1;justify-self:start;
+  body[data-theme=studio] #result::after{content:"STEP 05 / 06 · READY TO PRINT";grid-column:2;grid-row:1;justify-self:start;
     font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted)}
   body[data-theme=studio] #result > .eyebrow{display:none}
   body[data-theme=studio] #resultImg{grid-row:1 / 6;max-height:calc(100vh - var(--stTop) - var(--stBot) - 40px);
@@ -382,10 +404,15 @@ body[data-theme=light] .stk-btn{border-color:#D5D8DE;box-shadow:0 6px 14px rgba(
 .shoot-b[hidden]{display:none}
 .beauty-title{font-size:clamp(22px,2.2vw,32px);text-align:center}
 #beautyGo{min-height:64px;font-size:20px}
-#colorGo{min-height:64px;font-size:20px}
 #liveLooks{flex-direction:column;flex-wrap:nowrap;gap:12px}
 #liveLooks .chip{width:100%;min-height:76px;font-size:28px;padding:0 20px}
-@media (min-aspect-ratio:1/1){ .shoot-b{position:absolute;left:2vw;top:50%;transform:translateY(-50%);width:24vw} }
+@media (min-aspect-ratio:1/1){ .shoot-cb{position:absolute;left:2vw;top:50%;transform:translateY(-50%);width:24vw} }
+.shoot-cb{display:flex;flex-direction:column;gap:24px}
+.shoot-cb .shoot-b{width:auto}
+.shoot-cb:not(:has(> .shoot-b:not([hidden]))){display:none}
+.cb-hint{display:none;margin:12px 0 0;font-size:15px;line-height:1.5;color:var(--muted)}
+#shootTimer:has(#beautyGo:not([hidden])) .cb-hint{display:block}
+#shootTimer .btn{display:flex;width:100%;margin-top:10px}
 .shoot-cut{margin:0;text-align:center;font-family:var(--display);font-size:clamp(40px,4vw,72px);letter-spacing:.08em;color:var(--muted);line-height:1}
 .shoot-pv{text-align:center}
 .shoot-pv i{display:inline-block;font-style:normal;font-size:13px;letter-spacing:.14em;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 14px;margin-bottom:10px}
@@ -768,28 +795,29 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;
   <!-- 가로 화면에서는 카메라 칸 왼쪽에 안내, 오른쪽에 남은 시간(3분, 사용자 요청) -->
   <!-- 하루필름 부스처럼: 왼쪽 CUT 숫자, 오른쪽 위 남은 시간, 오른쪽 아래 방금 찍은 사진(PREVIEW) (사용자 요청) -->
   <div class="shoot-l"><p class="shoot-cut" id="shootCut" hidden>CUT</p><p class="shoot-n" id="shootCount"></p><p class="hint" id="shootHint">얼굴을 맞추고 촬영 시작을 누르세요</p><div class="shoot-info" id="shootInfo"></div></div>
-  <div class="shoot-r timer" id="shootTimer" hidden><small>남은 시간</small><b>2:00</b><span class="bar"><i></i></span></div>
-  <!-- 뷰티: 카메라를 보면서 직접 조절한 뒤 촬영 시작(사용자 요청, 순서 색 → 뷰티 → 촬영) -->
-  <div class="shoot-b" id="beautyBox" hidden>
-    <h2 class="ask beauty-title">뷰티를 골라주세요</h2>
-    <div id="beautySliders"></div>
-    <p class="hint" id="beautyNote"></p>
-    <button class="btn" id="beautyReset">처음 값으로</button>
-    <!-- 색 고르기 화면으로(사용자 요청) -->
-    <button class="btn ghost" id="beautyBack">뒤로</button>
+  <!-- 오른쪽 남은 시간 카드. 색·뷰티를 고르는 동안은 안내·촬영 시작·뒤로도 여기에(3번 시안, 사용자 요청 2026-12-03) -->
+  <div class="shoot-r timer" id="shootTimer" hidden><small>남은 시간</small><b>2:00</b><span class="bar"><i></i></span>
+    <p class="cb-hint">왼쪽에서 색감과 뷰티를 조정한 뒤 시작하세요.</p>
+    <button class="btn primary" id="beautyGo" hidden>촬영 시작</button>
+    <button class="btn ghost" id="beautyBack" hidden>뒤로</button>
   </div>
-  <!-- 색 고르기: 카메라를 켠 뒤 왼쪽 세로 버튼으로 고르고 가운데 라이브뷰에서 바로 봅니다(사용자 요청 2026-11-30, 순서 색 → 뷰티 → 촬영) -->
-  <div class="shoot-b" id="colorBox" hidden>
-    <h2 class="ask beauty-title">색을 골라주세요</h2>
-    <div class="chips" id="liveLooks" role="group" aria-label="색"></div>
-    <button class="btn ghost" id="colorBack">뒤로</button>
+  <!-- 색 + 뷰티 한 카드: 카메라를 켜면 왼쪽에서 색(고르는 프레임만)과 뷰티를 한 화면에서 맞추고 가운데 라이브뷰로 바로 봅니다.
+       예전에는 색 → 다음 → 뷰티 두 화면이었습니다(사용자 요청 2026-12-03, 3번 시안) -->
+  <div class="shoot-cb" id="cbBox">
+    <div class="shoot-b" id="colorBox" hidden>
+      <h2 class="ask beauty-title">색을 골라주세요</h2>
+      <div class="chips" id="liveLooks" role="group" aria-label="색"></div>
+    </div>
+    <div class="shoot-b" id="beautyBox" hidden>
+      <h2 class="ask beauty-title">뷰티를 골라주세요</h2>
+      <div id="beautySliders"></div>
+      <p class="hint" id="beautyNote"></p>
+      <button class="btn" id="beautyReset">처음 값으로</button>
+    </div>
   </div>
   <div class="shoot-pv" id="shootPv" hidden><i>PREVIEW</i><canvas id="shootPvC" width="360" height="360"></canvas></div>
   <div class="row" style="justify-content:center">
     <button class="btn primary" id="goBtn">촬영 시작</button>
-    <!-- 뷰티 화면에서는 그만두기 대신 여기 촬영 시작(사용자 요청) -->
-    <button class="btn primary" id="beautyGo" hidden>촬영 시작</button>
-    <button class="btn primary" id="colorGo" hidden>다음</button>
     <button class="btn primary" id="doneBtn" hidden>다 찍었어요</button>
     <!-- 손님은 촬영을 시작하면 못 돌아갑니다. 관리자 "뒤로가기 버튼"을 켜야 보입니다(사용자 요청) -->
     <button class="btn ghost" id="cancelBtn" hidden>뒤로가기</button>

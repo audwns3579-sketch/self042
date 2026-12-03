@@ -2335,6 +2335,7 @@ function refreshPick(){
     b.lastChild.textContent = at>=0 ? at+1 : "";
   });
   $("pickTitle").textContent = "마음에 드는 사진을 골라주세요 · "+P.picks.length+" / "+P.need;
+  $("pickTitle").dataset.need = P.need;   // 패션 스튜디오 "SELECT 8 PHOTOS"
   $("pickDone").disabled = P.picks.length < P.need;
   $("pickDone").textContent = "이 사진으로 완성";   // 인스탁스도 스티커·결과 화면을 거쳐 인화합니다(포토부스와 같은 순서)
   renderPick();
@@ -2810,7 +2811,7 @@ $("startBtn").addEventListener("click", function(){
   readyMode(false); $("shootHint").textContent = "카메라를 켜는 중입니다";
   beautyReset(); colorMode(false); beautyMode(false); clearShootPv();   // 앞 손님의 마지막 사진이 뷰티 화면에 남아 보이지 않게(사용자 요청)
   openCamera()
-    .then(function(){ readyMode(false); if (colorPick()) colorMode(true); else beautyMode(true); })   // 카메라가 켜지면 색 → 뷰티 → "촬영 시작"(사용자 요청)
+    .then(function(){ readyMode(false); if (colorPick()) colorMode(true); beautyMode(true); })   // 카메라가 켜지면 색·뷰티를 한 화면에서 → "촬영 시작"(사용자 요청 2026-12-03)
     .catch(function(err){ stopShootTimer(); say(cameraError(err),0); releaseAwake(); show(setupEl); });
 });
 function startShooting(){
@@ -2829,7 +2830,8 @@ function beautyLook(f){ return B ? Object.assign({}, f, { smooth:50, skinOnly:tr
 function beautyWarp(){ return !!B && (B.eye || B.mid || B.slim); }
 function syncBeautySliders(){ BEAUTY.forEach(function(q){ var e=$("bt_"+q.k); if (e){ e.value=B[q.k]; $("bto_"+q.k).textContent=B[q.k]; } }); }
 function beautyMode(on){
-  $("beautyBox").hidden = !on;
+  $("beautyBox").hidden = !on; $("beautyBack").hidden = !on;
+  if (!on) colorMode(false);   // 색은 뷰티와 같은 화면이라 같이 닫습니다
   document.querySelector("#shoot .shoot-l").hidden = on;
   // 뷰티 화면은 아래 그만두기 대신 촬영 시작을 두고, 2분이 지나면 촬영을 저절로 시작합니다(사용자 요청)
   $("beautyGo").hidden = !on; $("cancelBtn").hidden = on || !CFG.backBtn;   // 촬영을 시작하면 설정을 켠 경우에만 "뒤로가기"
@@ -2844,10 +2846,10 @@ function beautyMode(on){
     B[k]=Number(e.target.value); $("bto_"+k).textContent=e.target.value;
   });
   $("beautyReset").addEventListener("click", beautyReset);
-  // 뷰티 화면 "뒤로": 고른 프레임·색을 그대로 두고 색 고르기 화면으로(사용자 요청). 색 고르기가 카메라 화면이면 카메라를 켠 채 돌아갑니다
+  // 색·뷰티 화면 "뒤로": 고른 프레임·색을 그대로 두고 첫 화면으로(색과 뷰티가 한 화면이 된 뒤, 사용자 요청 2026-12-03)
   $("beautyBack").addEventListener("click", function(){
-    if (colorPick()){ beautyMode(false); colorMode(true); return; }
     var f=CFG.filter, fc=frameColorId;
+    beautyMode(false);   // 색·뷰티 카드도 닫습니다
     $("cancelBtn").click();   // 카메라·시계를 끄고 첫 화면으로 가는 것까지 같습니다
     // 3단계에 고를 것이 없으면(색이 정해진 프레임) 3단계가 바로 카메라를 다시 켜니 프레임 고르기로 갑니다
     frameColorId=fc; CFG.filter=f; pressOnly($("filters"), f); applyPreviewFilter(); buildFramePick(); showStep($("fcBox").hidden ? 1 : 3);
@@ -2857,22 +2859,16 @@ function beautyMode(on){
 /* ── 색 고르기 — 카메라를 켠 뒤 왼쪽 세로 버튼으로 고르면 가운데 라이브뷰(startLive 의 activeFilter)에 바로 입혀집니다(사용자 요청 2026-11-30).
    "다음"이면 뷰티로, "뒤로"면 카메라를 끄고 첫 화면으로 갑니다. 카메라 8컷처럼 색을 안 고르는 프레임은 바로 뷰티입니다 */
 function colorPick(){ var L = enabledLayouts()[cur]; return !!L && !lookOf(L) && COLOR_PICK.indexOf(L.id) >= 0; }
-function colorNext(){ colorMode(false); beautyMode(true); }
 function colorMode(on){
-  $("colorBox").hidden = !on; $("colorGo").hidden = !on;
+  $("colorBox").hidden = !on;   // 뷰티와 한 카드(beautyMode 가 시간·촬영 시작·뒤로를 맡습니다)
   if (!on) return;
-  $("beautyBox").hidden = true; $("beautyGo").hidden = true; $("cancelBtn").hidden = true;
-  document.querySelector("#shoot .shoot-l").hidden = true;
   var L = enabledLayouts()[cur];
   buildChips($("liveLooks"), looksOf(L), CFG.filter, false);
-  stopShootTimer();   // 색 고르기는 시간 없이 "다음"을 기다립니다(사용자 요청 2026-12-02)
 }
 $("liveLooks").addEventListener("click", function(e){
   var b=e.target.closest(".chip"); if(!b) return;
   CFG.filter=b.dataset.v; pressOnly($("liveLooks"), CFG.filter); saveConfig(); applyPreviewFilter();
 });
-$("colorGo").addEventListener("click", colorNext);
-$("colorBack").addEventListener("click", function(){ colorMode(false); $("cancelBtn").click(); });
 var BFACE_LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 var BFACE_MODEL = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
 var bDet = null, bDetP = null;
@@ -3223,7 +3219,7 @@ function openPrintMotion(L, blob, onHome, accepted){
         '<div class="pm-print-mask"><img class="pm-print-img" alt="인화 사진"></div>'+
       '</div>'+
       '<div class="pm-card">'+
-        '<div class="pm-step">STEP 04 / 04 · '+copyTxt+'</div>'+
+        '<div class="pm-step">STEP 06 / 06 · '+copyTxt+'</div>'+
         '<h2 class="pm-title" role="status">사진을 인화하고<br>있습니다</h2>'+
         '<p class="pm-sub">잠시만 기다려 주세요. 출력이 완료되면 카운터에서 바로 받아가실 수 있습니다.</p>'+
         '<div class="pm-bar-wrap">'+
