@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 52,
+    version: 53,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -152,9 +152,11 @@ function defaultConfig(){
 var BW05_LUT = { id:"bw05", name:"흑백 05", kind:"cube", size:33, builtin:"BW05_LUT_DATA" };
 var BWG_LUT = { id:"bwgreen", name:"흑백 녹색 필터", kind:"cube", size:33, builtin:"BWG_LUT_DATA" };   // luts/bwgreen.js
 // 색 고르기: 원본 · 기본흑백 · 비비드(설정에서 끄고 켬, 꺼 두면 안 보입니다). 로우흑백·시네마·flash·빈티지흑백·썸머는 2026-12-02 에 지웠습니다(사용자 요청)
-function LOOKS(){ return [ {id:"none", name:"원본"}, {id:"mono", name:"기본흑백"}, {id:"vivid", name:"비비드"} ]; }
-// 인스탁스 와이드는 비비드 없이 원본 · 기본흑백만(사용자 요청 2026-12-02)
-function INSTAX_LOOKS(){ return LOOKS().filter(function(l){ return l.id !== "vivid"; }); }
+// 모노 = 검정을 띄운 매트 흑백 + 고운 그레인(luts/mono01.js, 사용자 요청 2026-12-03)
+function LOOKS(){ return [ {id:"none", name:"원본"}, {id:"mono", name:"기본흑백"}, {id:"monob", name:"모노"}, {id:"vivid", name:"비비드"} ]; }
+// 인스탁스 와이드는 비비드·모노 없이 원본 · 기본흑백만(사용자 요청 2026-12-02, 인스탁스 밝기는 따로 맞춰 둠)
+function INSTAX_LOOKS(){ return LOOKS().filter(function(l){ return l.id !== "vivid" && l.id !== "monob"; }); }
+var MONO01_LUT = { id:"mono01", name:"모노", kind:"cube", size:33, builtin:"MONO01_LUT_DATA" };   // luts/mono01.js (견본/흑백/모노 시험/make_mono_lut.py)
 var VIVID_LUT = { id:"vivid01", name:"비비드", kind:"cube", size:33, builtin:"VIVID01_LUT_DATA" };   // luts/vivid01.js (진한 빈티지 화보 느낌, 사용자 요청)
 // 프레임별 추천 색감 표(luts/framelooks.js, 견본 mock/looksA.html 과 같은 숫자, 사용자 요청 2026-12-02)
 var HWASA_LUT = { id:"hwasa01", name:"화사", kind:"cube", size:33, builtin:"HWASA_LUT_DATA" };
@@ -179,6 +181,8 @@ function defaultFilters(){
     // 흑백 = 포토샵 Camera Raw "흑백 녹색 필터 v2" 표(luts/bwgreen.js). 셀레늄 흑백(reelBwInto)이 안 예뻐서 2026-11-30 바꿨습니다(사용자 요청).
     // 인생네컷·폴라로이드·흑백 3컷 색 고르기에서 원본 바로 옆
     newFilter({id:"mono",   name:"기본흑백", smooth:48, detail:74, lut:BWG_LUT, lutAmount:100}),
+    // grain: 색 표를 입힌 뒤 고운 알갱이(0~100, 30 ≈ 중간 밝기에서 ±7)
+    newFilter({id:"monob",  name:"모노",     smooth:48, detail:74, lut:MONO01_LUT, lutAmount:100, grain:30}),
     // 비비드 = 진한 빈티지 화보(주황빛 빨강, 깊은 파랑, 황금빛 피부, 강한 대비). 색은 표(luts/vivid01.js)가 정합니다(사용자 요청, 2026-11-26)
     // 비비드는 관리자 보정 목록에서 "손님이 고르는 보정으로 보이기"를 끄고 켭니다(사용자 요청, 2026-12-02). 옛 설정을 고치는 migrate 가 순서(1·2·3번)를 쓰니 자리는 그대로 둡니다
     newFilter({id:"vivid",  name:"비비드",   lut:VIVID_LUT, lutAmount:100}),
@@ -496,7 +500,19 @@ function migrate(cfg){
   if (cfg.version < 52) (cfg.layouts || []).forEach(function(l){
     if (l.id === "magC") defaultConfig().layouts.forEach(function(d){ if (d.id === "magC"){ delete l.look; l.looks = d.looks; } });
   });
-  if (cfg.version >= 8){ cfg.version = 52; return cfg; }
+  // 새 흑백 "모노"를 보정 목록과 프레임마다 기본흑백 바로 뒤에 넣습니다(사용자 요청 2026-12-03). 한 번만
+  if (cfg.version < 53){
+    if (cfg.filters && cfg.filters.length && !cfg.filters.some(function(f){ return f.id === "monob"; })){
+      var mi = -1; cfg.filters.forEach(function(f, i){ if (f.id === "mono") mi = i; });
+      cfg.filters.splice(mi + 1, 0, defaultFilters().filter(function(d){ return d.id === "monob"; })[0]);
+    }
+    (cfg.layouts || []).forEach(function(l){
+      if (l.instax || !l.looks || l.looks.some(function(k){ return k.id === "monob"; })) return;
+      var at = -1; l.looks.forEach(function(k, i){ if (k.id === "mono") at = i; });
+      if (at >= 0) l.looks.splice(at + 1, 0, {id:"monob", name:"모노"});
+    });
+  }
+  if (cfg.version >= 8){ cfg.version = 53; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -1629,6 +1645,7 @@ function drawLook(out, src, f, mirror, slim){
   if (f.reelbw) reelBwInto(out);
   overlayInto(ox, W, H, f);
   lutInto(out, f);        // 가져온 색감 파일(*.cube *.xmp *.acv)
+  if (f.grain) grainInto(ox, W, H, f.grain);
 }
 
 /* 실시간 미리보기 — 비디오를 작게 줄여 매 프레임 drawLook 으로 그립니다.
@@ -2670,6 +2687,18 @@ var ADJ = [ {k:"exp", n:"노출", min:-50, max:50}, {k:"con", n:"대비", min:-5
 function adjZero(){ return { exp:0, con:0, sat:0, grain:0 }; }
 function adjOn(a){ return !!a && (a.exp || a.con || a.sat || a.grain); }
 var adjGrain = null;
+// 그레인(0~100)을 overlay 로 덮습니다. 스티커 화면 조정과 보정(f.grain, 예: 모노)이 같이 씁니다
+function grainInto(y, W, H, amt){
+  if (!adjGrain){
+    adjGrain=document.createElement("canvas"); adjGrain.width=adjGrain.height=256;
+    var gx=adjGrain.getContext("2d"), id=gx.createImageData(256,256), d=id.data, seed=7;
+    for (var i=0;i<d.length;i+=4){ seed=(seed*1103515245+12345)%2147483648; var v=128+(seed/2147483648-0.5)*150; d[i]=d[i+1]=d[i+2]=v; d[i+3]=255; }
+    gx.putImageData(id,0,0);
+  }
+  y.globalCompositeOperation="overlay"; y.globalAlpha=amt/100*0.5;
+  y.fillStyle=y.createPattern(adjGrain,"repeat"); y.fillRect(0,0,W,H);
+  y.globalCompositeOperation="source-over"; y.globalAlpha=1;
+}
 /* 노출 곡선: 128 → 128 + 0.8×노출(+50 → 168, −50 → 88), 0·255 는 그대로 */
 function adjCurve(v){
   var t=new Uint8ClampedArray(256);
@@ -2711,17 +2740,7 @@ function applyAdjust(blob, a, L){
     y.filter="contrast("+(1+a.con/100)+") saturate("+(1+a.sat/100)+")";
     y.drawImage(bm,0,0); y.filter="none"; bm.close();
     if (a.exp) adjExpose(x, y, L, a.exp);
-    if (a.grain){
-      if (!adjGrain){
-        adjGrain=document.createElement("canvas"); adjGrain.width=adjGrain.height=256;
-        var gx=adjGrain.getContext("2d"), id=gx.createImageData(256,256), d=id.data, seed=7;
-        for (var i=0;i<d.length;i+=4){ seed=(seed*1103515245+12345)%2147483648; var v=128+(seed/2147483648-0.5)*150; d[i]=d[i+1]=d[i+2]=v; d[i+3]=255; }
-        gx.putImageData(id,0,0);
-      }
-      y.globalCompositeOperation="overlay"; y.globalAlpha=a.grain/100*0.5;
-      y.fillStyle=y.createPattern(adjGrain,"repeat"); y.fillRect(0,0,W,H);
-      y.globalCompositeOperation="source-over"; y.globalAlpha=1;
-    }
+    if (a.grain) grainInto(y, W, H, a.grain);
     L.slots.forEach(function(sl){
       x.save();
       if (sl.r){ roundPath(x, sl.x, sl.y, sl.w, sl.h, sl.r); x.clip(); }
