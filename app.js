@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 53,
+    version: 54,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -138,6 +138,27 @@ function defaultConfig(){
           {x:533, y:1441, w:434,  h:283, shot:1},
           {x:533, y:1780, w:434,  h:223, shot:2},
           {x:997, y:1676, w:435,  h:227, shot:3}   // 회색 신문지·또렷한 글씨로 바꾸며 내려감(사용자 요청 2026-12-02, 예전 1634·226)
+        ],
+        texts: []
+      },
+      /* 9컷 — 5×7 검정 바탕에 둥근 칸 3×3(참고: episodes.studio MONO, 사용자 요청 2026-12-03). 칸 444 × 597, 사이 24, 여백 60 (60 + 3×444 + 2×24 + 60 = 1500).
+         칸 안쪽 그림자와 아래 글씨 "042 STUDIO  IMAGE, BY YOU"(Anton)는 그림(frames/grid9.png, 견본/9컷/make_9cut_frame.py)에 들어 있습니다.
+         12장 찍고 9장 고르기, 모노가 처음 선택입니다. */
+      {
+        id: "grid9", name: "9컷", enabled: true, instax: false, style: "frame", bg: "#000000", shots: 12,
+        looks: LOOKS().filter(function(k){ return k.id === "monob"; }).concat(LOOKS().filter(function(k){ return k.id !== "monob"; })),   // 모노 · 원본 · 기본흑백 · 비비드
+        canvas: { w:1500, h:2100 },
+        frame: null, frameSrc: "frames/grid9.png",
+        slots: [
+          {x:60, y:60, w:444, h:597, shot:0},
+          {x:528, y:60, w:444, h:597, shot:1},
+          {x:996, y:60, w:444, h:597, shot:2},
+          {x:60, y:681, w:444, h:597, shot:3},
+          {x:528, y:681, w:444, h:597, shot:4},
+          {x:996, y:681, w:444, h:597, shot:5},
+          {x:60, y:1302, w:444, h:597, shot:6},
+          {x:528, y:1302, w:444, h:597, shot:7},
+          {x:996, y:1302, w:444, h:597, shot:8}
         ],
         texts: []
       }
@@ -512,7 +533,10 @@ function migrate(cfg){
       if (at >= 0) l.looks.splice(at + 1, 0, {id:"monob", name:"모노"});
     });
   }
-  if (cfg.version >= 8){ cfg.version = 53; return cfg; }
+  // 9컷 프레임을 맨 뒤에 넣습니다(사용자 요청 2026-12-03). 한 번만
+  if (cfg.version < 54 && cfg.layouts && !cfg.layouts.some(function(l){ return l.id === "grid9"; }))
+    cfg.layouts = cfg.layouts.concat(defaultConfig().layouts.filter(function(d){ return d.id === "grid9"; }));
+  if (cfg.version >= 8){ cfg.version = 54; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -889,7 +913,7 @@ function setupLive(){
 function lookOf(L){ return (L && L.look) ? filterById(L.look) : null; }
 /* "색을 골라주세요"(보정 버튼)는 인생네컷·폴라로이드 6컷·흑백 3컷·인스탁스 와이드에만 보입니다(사용자 요청). 카메라 8컷은 첫 번째 보정(원본).
    L.looks 가 있으면(흑백 3컷·인스탁스) 그 목록에서 설정에서 켜 둔 보정만 보여줍니다 */
-var COLOR_PICK = ["film8", "pol6v", "pol6h", "bw3", "magA", "magB", "magC", "wl1", "wl2", "wp1", "wp2"];
+var COLOR_PICK = ["film8", "pol6v", "pol6h", "bw3", "magA", "magB", "magC", "grid9", "wl1", "wl2", "wp1", "wp2"];
 function looksOf(L){ return (L && L.looks) ? L.looks.filter(function(l){ return filterById(l.id).enabled; }) : shownFilters(); }
 function syncLook(){
   var L = enabledLayouts()[cur], look = lookOf(L), pick = !look && !!L && COLOR_PICK.indexOf(L.id) >= 0;
@@ -3172,7 +3196,7 @@ $("printBtn").addEventListener("click", function(){
    가로 인화(폴라로이드 가로)는 실제 용지 방향대로 세로로 돌려(얼굴 위쪽이 오른쪽) 뽑습니다.
    모션 6초가 끝나면 "인화 중입니다. 카운터로 이동하세요" 를 크게 띄우고 5초 뒤 첫 화면으로 갑니다. 프린터 대답은 기다리지 않습니다(사용자 요청 B). */
 // 즉석카메라 모션(camera)은 인스탁스 와이드에만 씁니다(사용자 요청, 2026-11-26). 나머지는 예전 그대로이고 카메라 8컷은 모션이 없습니다
-var PRINT_MOTION = { film8:"steel", pol6v:"printer", pol6h:"printer", bw3:"steel", magA:"steel", magB:"steel", magC:"steel", wl1:"camera", wl2:"camera", wp1:"camera", wp2:"camera" };   // 매거진 3종도 스테인리스 배출구(사용자 요청 2026-12-02)
+var PRINT_MOTION = { film8:"steel", pol6v:"printer", pol6h:"printer", bw3:"steel", magA:"steel", magB:"steel", magC:"steel", grid9:"steel", wl1:"camera", wl2:"camera", wp1:"camera", wp2:"camera" };   // 매거진 3종도 스테인리스 배출구(사용자 요청 2026-12-02)
 var PM_SEC = 6, PM_HOME_MS = 5000;
 new Image().src="machines/steel.jpg";   // 처음 인쇄 때 늦게 뜨지 않게 미리 받기
 var pm=null;   // 지금 재생 중인 모션
