@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 51,
+    version: 52,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -99,7 +99,7 @@ function defaultConfig(){
       },
       /* 매거진 3종 — 5×7 세로(1500 × 2100). 견본 "견본/매거진 프레임/mag2.html" 을 5:7 로 그린 프레임 그림(frames/magA·B·C.png)을 사진 위에 덮습니다.
          사진 칸은 그림의 뚫린 자리(794 × 1112 견본 × 1500/794). 글자(Your Name Here·날짜 등)는 그림에 들어 있고 그대로 둡니다(사용자 요청 2026-12-02).
-         스트리트·신문은 6장 찍고 4장, 커버는 4장 찍고 1장 고르기. 신문은 흑백 고정(look "mono"), 나머지는 색 고르기(사용자 요청).
+         스트리트·신문은 6장 찍고 4장, 커버는 4장 찍고 1장 고르기. 셋 다 색 고르기(사용자 요청). 신문은 기본흑백이 먼저 골라져 있습니다(2026-12-03 흑백 고정을 풂).
          커버는 2026-12-02 팝 잡지 표지로 바꿨습니다(견본/매거진 프레임/cover_pop.html, 빨간 손글씨 Magazine·노란 THE BEST DAY·TODAY'S COVER STAR).
          TODAY'S COVER STAR 밑 날짜만 앱이 인화할 때 그날 날짜(26.12.02)로 그립니다(over 라 프레임 그림 위에 그림, 흰 글씨 + 검은 테두리, 사용자 요청).
          오른쪽 아래 빨간 동그라미·042 SELF 는 2026-12-02 뺐습니다.
@@ -129,7 +129,8 @@ function defaultConfig(){
         texts: [{content:"{ymd}", x:57, y:2033, size:45, font:"display", align:"left", color:"#FFFFFF", ls:5, over:true, stroke:"#111111", sw:6}]   // TODAY'S COVER STAR 밑 날짜만(사용자 요청 2026-12-02)
       },
       {
-        id: "magC", name: "매거진 신문", enabled: true, instax: false, style: "frame", bg: "#EBE3CF", shots: 6, look: "mono",
+        id: "magC", name: "매거진 신문", enabled: true, instax: false, style: "frame", bg: "#EBE3CF", shots: 6,
+        looks: LOOKS().filter(function(k){ return k.id === "mono"; }).concat(LOOKS().filter(function(k){ return k.id !== "mono"; })),   // 기본흑백 · 원본 · 비비드
         canvas: { w:1500, h:2100 },
         frame: null, frameSrc: "frames/magC.png",
         slots: [
@@ -491,7 +492,11 @@ function migrate(cfg){
   });
   // 손님 화면을 아카이브 모노 & 클린(패션 스튜디오) 디자인으로(사용자 요청 2026-12-03). 한 번만
   if (cfg.version < 51) cfg.theme = "studio";
-  if (cfg.version >= 8){ cfg.version = 51; return cfg; }
+  // 매거진 신문도 색을 고르게(흑백 고정을 풂, 사용자 요청 2026-12-03). 한 번만
+  if (cfg.version < 52) (cfg.layouts || []).forEach(function(l){
+    if (l.id === "magC") defaultConfig().layouts.forEach(function(d){ if (d.id === "magC"){ delete l.look; l.looks = d.looks; } });
+  });
+  if (cfg.version >= 8){ cfg.version = 52; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -868,7 +873,7 @@ function setupLive(){
 function lookOf(L){ return (L && L.look) ? filterById(L.look) : null; }
 /* "색을 골라주세요"(보정 버튼)는 인생네컷·폴라로이드 6컷·흑백 3컷·인스탁스 와이드에만 보입니다(사용자 요청). 카메라 8컷은 첫 번째 보정(원본).
    L.looks 가 있으면(흑백 3컷·인스탁스) 그 목록에서 설정에서 켜 둔 보정만 보여줍니다 */
-var COLOR_PICK = ["film8", "pol6v", "pol6h", "bw3", "magA", "magB", "wl1", "wl2", "wp1", "wp2"];
+var COLOR_PICK = ["film8", "pol6v", "pol6h", "bw3", "magA", "magB", "magC", "wl1", "wl2", "wp1", "wp2"];
 function looksOf(L){ return (L && L.looks) ? L.looks.filter(function(l){ return filterById(l.id).enabled; }) : shownFilters(); }
 function syncLook(){
   var L = enabledLayouts()[cur], look = lookOf(L), pick = !look && !!L && COLOR_PICK.indexOf(L.id) >= 0;
