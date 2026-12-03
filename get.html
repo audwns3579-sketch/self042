@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STUDIO 042 · 사진 받기</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 손님이 결과 화면의 QR 을 찍으면 여는 사진 받기 페이지(사용자 요청 2026-12-03).
+   완성 사진 · 스티커 없는 사진 · 찍은 원본을 한 번에 사진 앱에 저장합니다. 사진은 drive/Code.gs 의 doGet 으로 받습니다. */
+:root{--ink:#111;--paper:#f4f2ee;--line:#d8d4cc;--mute:#8a857c;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans KR",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:520px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--ink);padding-bottom:10px}
+header b{font-family:var(--mono);font-weight:500;letter-spacing:.14em;font-size:15px}
+header span{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--mute)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--mute);margin-top:22px}
+h1{font-size:26px;font-weight:700;letter-spacing:-.02em;margin-top:6px}
+.until{font-size:13px;color:var(--mute);margin-top:6px}
+#all{display:block;width:100%;margin-top:20px;padding:17px;border:0;border-radius:0;background:var(--ink);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+#all:disabled{background:#9a958c}
+.hint{font-size:12px;color:var(--mute);margin-top:8px;line-height:1.5}
+h2{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.14em;margin-top:30px;padding-bottom:8px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tile{position:relative;background:#e8e5df;aspect-ratio:2/3;display:flex;align-items:center;justify-content:center;overflow:hidden;border:0;padding:0;cursor:pointer}
+.tile img{width:100%;height:100%;object-fit:contain;display:block}
+.tile i{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--mute)}
+.cap{font-size:12px;color:var(--mute);margin-top:5px}
+.msg{margin-top:40px;font-size:15px;line-height:1.6}
+footer{margin-top:36px;padding-top:10px;border-top:1px solid var(--line);font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+  <header><b>STUDIO 042</b><span>SELF-PHOTO BOOTH</span></header>
+  <div id="page">
+    <p class="eyebrow" id="when">&nbsp;</p>
+    <h1 id="title">사진을 불러오는 중…</h1>
+    <p class="until" id="until">&nbsp;</p>
+    <button id="all" disabled>사진을 불러오는 중…</button>
+    <p class="hint">아이폰은 누른 뒤 "이미지 저장"을 고르세요. 사진 한 장을 누르면 그 사진만 저장합니다.</p>
+    <h2>완성 사진</h2>
+    <div>
+      <div class="grid" id="done"></div>
+    </div>
+    <h2 id="origHead">찍은 원본</h2>
+    <div class="grid" id="orig"></div>
+  </div>
+  <footer>042 STUDIO · DAEJEON</footer>
+</main>
+<script>
+(function(){
+  // app.js 의 DRIVE_URL 과 같은 주소입니다. 바꾸면 둘 다 고칩니다
+  var DRIVE_URL = "https://script.google.com/macros/s/AKfycbw6wntoNj67kgaV3uMnD_3UoB-w8Eq6c18vqQnuiYfNu10osvVWlUTIS-JW9s3aGoV2bQ/exec";
+  var q = new URLSearchParams(location.search), F = q.get("f") || "", N = parseInt(q.get("n"), 10) || 0;
+  var $ = function(id){ return document.getElementById(id); };
+  var files = {}, order = [], started = Date.now(), WAIT = 120000;   // 부스가 원본을 다 올리는 동안 2분까지 기다립니다
+
+  function stop(text){ $("page").innerHTML = '<p class="msg"></p>'; $("page").firstChild.textContent = text; }
+  if (!/^[\w-]{10,}$/.test(F)) return stop("주소가 올바르지 않습니다. 부스 화면의 QR 을 다시 찍어 주세요.");
+
+  function api(extra){
+    return fetch(DRIVE_URL + "?f=" + encodeURIComponent(F) + (extra || "")).then(function(r){ return r.json(); });
+  }
+  function label(name){
+    if (/^1_/.test(name)) return "스티커 있는 사진";
+    if (/^2_/.test(name)) return "스티커 없는 사진";
+    var m = name.match(/(\d+)/); return "원본 " + (m ? parseInt(m[1], 10) : "");
+  }
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function day(t){ var d = new Date(t); return d.getFullYear() + "." + pad(d.getMonth() + 1) + "." + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+
+  // 사진 한 장 칸. 받기 전에는 "올라오는 중…"
+  function tile(f){
+    var box = document.createElement("div"), b = document.createElement("button"), c = document.createElement("p");
+    b.className = "tile"; b.innerHTML = "<i>올라오는 중…</i>"; c.className = "cap"; c.textContent = label(f.name);
+    b.addEventListener("click", function(){ if (f.file) save([f.file]); });
+    box.appendChild(b); box.appendChild(c);
+    $(/^\d_/.test(f.name) ? "done" : "orig").appendChild(box);
+    f.el = b;
+  }
+  function load(f){
+    return api("&i=" + encodeURIComponent(f.id)).then(function(j){
+      if (!j.ok) throw new Error(j.error);
+      var bin = atob(j.data), u = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      f.file = new File([u], "STUDIO042_" + f.name.replace(/^\d_/, ""), { type: j.type || "image/jpeg" });
+      f.url = URL.createObjectURL(f.file);
+      f.el.innerHTML = ""; var im = new Image(); im.src = f.url; im.alt = label(f.name); f.el.appendChild(im);
+    });
+  }
+  // 한 장씩 차례로 받습니다(휴대폰 데이터가 느려도 순서대로 뜨게)
+  var queue = Promise.resolve();
+  function poll(){
+    api().then(function(j){
+      if (!j.ok) return stop(j.error === "gone" ? "보관 기간(2일)이 지나 사진이 지워졌습니다." : "사진을 찾지 못했습니다. 부스 화면의 QR 을 다시 찍어 주세요.");
+      $("when").textContent = day(j.made);
+      $("until").textContent = day(j.until) + " 까지 받을 수 있어요";
+      j.files.forEach(function(x){
+        var f = files[x.name];
+        if (f && f.id === x.id) return;
+        if (f){ f.id = x.id; f.file = null; f.el.innerHTML = "<i>올라오는 중…</i>"; }   // 좌우 반전으로 바뀐 완성 사진
+        else { f = files[x.name] = { id: x.id, name: x.name }; order.push(f); tile(f); }
+        queue = queue.then(function(){ return load(f); }).catch(function(){ f.el.innerHTML = "<i>다시 여는 중…</i>"; f.id = null; }).then(update);
+      });
+      var more = j.files.length < N || order.some(function(f){ return !f.id; });
+      if (more && Date.now() - started < WAIT) setTimeout(poll, 3000);
+      update();
+    }).catch(function(){ if (Date.now() - started < WAIT) setTimeout(poll, 3000); else stop("인터넷 연결을 확인한 뒤 다시 열어 주세요."); });
+  }
+  function update(){
+    var ready = order.filter(function(f){ return f.file; }), total = Math.max(N, order.length);
+    var n = order.filter(function(f){ return !/^\d_/.test(f.name); }).length;
+    $("title").textContent = "오늘 찍은 사진 " + total + "장";
+    $("origHead").textContent = "찍은 원본" + (n ? " " + n + "장" : "");
+    var b = $("all");
+    b.disabled = !ready.length || ready.length < total;
+    b.textContent = b.disabled ? "사진을 불러오는 중… (" + ready.length + "/" + total + ")" : "모두 사진에 저장 (" + ready.length + "장)";
+  }
+  // 아이폰·안드로이드: 공유 창에서 사진 앱에 저장. 공유를 못 하는 브라우저는 한 장씩 내려받기
+  function save(list){
+    if (navigator.canShare && navigator.canShare({ files: list })){
+      navigator.share({ files: list }).catch(function(){});
+      return;
+    }
+    list.forEach(function(file, i){
+      setTimeout(function(){
+        var a = document.createElement("a"), u = URL.createObjectURL(file);
+        a.href = u; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(u); }, 10000);
+      }, i * 400);
+    });
+  }
+  $("all").addEventListener("click", function(){ save(order.filter(function(f){ return f.file; }).map(function(f){ return f.file; })); });
+  poll();
+})();
+</script>
+</body>
+</html>

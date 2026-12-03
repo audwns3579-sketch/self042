@@ -1948,6 +1948,9 @@ function showQr(blob, sub, origs, plain){
   S.qrOk=false; syncPrintBtn();   // 새 QR 이 뜰 때까지 인화 버튼을 막습니다
   $("qrFail").hidden=true; S.qrArgs=[blob, sub, origs, plain];   // "QR 다시 만들기"에서 같은 것으로 다시
   box.hidden=false; img.innerHTML=""; note.textContent="QR 을 만드는 중입니다…";
+  // 받기 페이지가 기다릴 장수. 좌우 반전(원본 없이 다시 올림)은 같은 손님 폴더라 처음 장수를 그대로 씁니다
+  if (origs || plain || sub !== S.qrSub) S.qrCnt = { n: 1 + (plain ? 1 : 0) + (origs ? origs.length : 0), plain: !!plain, origs: origs ? origs.length : 0 };
+  S.qrSub = sub; var cnt = S.qrCnt;
   var up = Promise.all([loadQrLib(), blobBase64(blob)]).then(function(r){
     return postDrive({ img:r[1], folder:sub });
   });
@@ -1967,9 +1970,12 @@ function showQr(blob, sub, origs, plain){
     if (!j.ok) throw new Error(j.error || "올리지 못했습니다");
     // 드라이브 보기 화면을 거치면 다운로드가 새 창을 열어 두 번 묻습니다(사용자 시험). 사진 원본을 바로 엽니다 — 길게 눌러 사진 앱에 저장
     var id=(String(j.url).match(/\/d\/([\w-]+)/)||[])[1];
-    var q=qrcode(0, "M"); q.addData(id ? "https://drive.google.com/uc?export=view&id="+id : j.url); q.make();
+    // 새 Code.gs 는 손님 폴더(folder)를 줍니다 → 사진 받기 페이지(get.html)에서 완성 사진·스티커 없는 사진·원본을 한 번에 저장
+    var link = j.folder ? new URL("get.html?f="+j.folder+"&n="+cnt.n, location.href).href : id ? "https://drive.google.com/uc?export=view&id="+id : j.url;
+    var q=qrcode(0, "M"); q.addData(link); q.make();
     img.innerHTML=q.createSvgTag({ cellSize:5, margin:2 });
-    note.textContent="휴대폰 카메라로 찍으면 사진을 받을 수 있습니다 (2일 동안)";
+    note.textContent = !j.folder ? "휴대폰 카메라로 찍으면 사진을 받을 수 있습니다 (2일 동안)"
+      : "휴대폰 카메라로 찍으면 완성 사진" + (cnt.plain ? " · 스티커 없는 사진" : "") + (cnt.origs ? " · 찍은 원본 " + cnt.origs + "장" : "") + (cnt.n > 1 ? "을 모두" : "을") + " 받을 수 있어요 (2일 동안)";
     S.qrOk=true; syncPrintBtn();
   }).catch(function(e){
     if (S.blob !== blob) return;
