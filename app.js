@@ -633,6 +633,7 @@ $("confirmYes").addEventListener("click", function(){
   var cb=confirmCb; confirmCb=null; if (cb) cb();
 });
 
+var RESULT_LIMIT = 180000;
 function show(el){ [setupEl,shootEl,pickEl,stickerEl,resultEl,adminEl].forEach(function(s){ s.hidden = s!==el; });
   if (el===setupEl && typeof showStep==="function"){
     frameColorId = null;   // 다음 손님은 예전 색부터
@@ -644,7 +645,9 @@ function show(el){ [setupEl,shootEl,pickEl,stickerEl,resultEl,adminEl].forEach(f
   var film = instaxOn() && (el===pickEl || el===resultEl);
   pickEl.classList.toggle("instax", film); resultEl.classList.toggle("instax", film);
   $("printerLine").hidden = !film || !relayUrl();
-  if (el===resultEl){ syncPrintBtn(); } }
+  // 결과 화면에서 3분 동안 인화를 안 누르고 떠나면 첫 화면으로(다음 손님이 앞 손님 사진을 보지 않게). 인화를 누르면 모션이 첫 화면으로 보냅니다
+  clearTimeout(S.resultTimer);
+  if (el===resultEl){ syncPrintBtn(); S.resultTimer = setTimeout(function(){ if (!resultEl.hidden && !S.printing && !S.printed) goHome(); }, RESULT_LIMIT); } }
 /* 미리보기 필름 방향 — 세로 프레임이면 두꺼운 띠가 옆으로 갑니다 */
 function setFilm(L){
   var v = !!L && !isLandscape(L);
@@ -1924,10 +1927,13 @@ function stampName(d){
   function p(n){ return ("0"+n).slice(-2); }
   return p(d.getFullYear()%100)+p(d.getMonth()+1)+p(d.getDate())+"_"+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
 }
+var DRIVE_WAIT = 20000;
 function postDrive(o){
   o.key = DRIVE_KEY;
   // text/plain 으로 보내야 구글 앱스 스크립트가 미리 묻기(CORS) 없이 받습니다
-  return fetch(DRIVE_URL, { method:"POST", body: JSON.stringify(o) }).then(function(res){ return res.json(); });
+  var go = fetch(DRIVE_URL, { method:"POST", body: JSON.stringify(o) }).then(function(res){ return res.json(); });
+  // 인터넷이 멈추면 대답이 영영 안 와서 "QR 을 만드는 중"에 갇힙니다. 20초가 지나면 실패로 보고 "QR 다시 만들기"를 띄웁니다
+  return Promise.race([go, new Promise(function(res, rej){ setTimeout(function(){ rej(new Error("20초 안에 대답이 없습니다")); }, DRIVE_WAIT); })]);
 }
 function showQr(blob, sub, origs, plain){
   var box=$("qrBox"), img=$("qrImg"), note=$("qrNote");
@@ -2235,7 +2241,7 @@ function renderPrint(L, shots, lk, flip, quick){
       L.texts.forEach(function(t){ if (!t.over) drawText(t); });
       if (fr) ctx.drawImage(fr.img, 0,0, c.width, c.height);
       L.texts.forEach(function(t){ if (t.over) drawText(t); });
-      return new Promise(function(res){ c.toBlob(res,"image/jpeg",0.95); });
+      return new Promise(function(res){ c.toBlob(function(o){ free(c); res(o); },"image/jpeg",0.95); });   // 다 만든 인화지 캔버스는 바로 비웁니다
     });
 }
 function setPrintPage(L){
@@ -3032,6 +3038,10 @@ $("mirrorBtn").addEventListener("click", function(){
     if (S.res !== r) return;   // 그사이 다시 찍기를 눌렀습니다
     setResult(blob, null, S.sub);
     b.disabled=false; syncPrintBtn();
+  }).catch(function(e){
+    if (S.res !== r) return;
+    r.flip=!r.flip; b.disabled=false; syncPrintBtn();   // 실패하면 버튼을 다시 살립니다
+    console.warn("좌우 반전 실패", e); say("좌우 반전을 못 했습니다. 다시 눌러 주세요.", 5000);
   });
 });
 /* 인쇄는 웹 페이지(window.print)가 아니라 사진 파일을 공유 창으로 보냅니다. 손님이 "프린트" 를 고르면 사진 앱에서 뽑듯이 나가서
@@ -3291,6 +3301,12 @@ function notifyOwner(){
     .then(function(j){ if (!j.ok) throw new Error(j.error); })
     .catch(function(e){ if (S.told === sum) S.told = 0; console.warn("아이맥 알림을 못 띄웠습니다", e); });
 }
+/* 손님이 첫 화면으로 간 뒤에 인화 실패 대답이 오면 손님 화면엔 띄울 곳이 없어, 아이맥 알림 창으로 알립니다.
+   알림 창 글 모양이 정해져 있어 이름 칸에 "인화 실패" 를 붙여 보냅니다(장수 = 못 나간 장수). */
+function notifyFail(name, left, sum){
+  fetch(relayUrl()+"/notify?name="+encodeURIComponent(("인화 실패! "+name).slice(0,30))+"&n="+left+"&won="+sum, { method:"POST" })
+    .catch(function(e){ console.warn("인화 실패 알림을 못 띄웠습니다", e); });
+}
 [["qtyMinus",-1],["qtyPlus",1]].forEach(function(a){
   $(a[0]).addEventListener("click", function(){
     if (S.printing || S.printed || S.partial) return;
@@ -3327,7 +3343,7 @@ function printEpson(){
   // bg: 프레임 바탕색. 맥이 무테 인쇄 영역(종이보다 사방 약 5mm 넓음)만큼 이 색으로 여백을 붙여서 프레임이 종이에 딱 맞습니다
   var L = enabledLayouts()[cur], fc = L && frameColor(L);
   var bg = fc ? fc.bg.slice(1) : !L ? "FFFFFF" : L.style === "film" ? "1B1713" : L.style === "bw" ? BW_STRIP.slice(1) : L.bg ? L.bg.slice(1) : "FFFFFF";
-  var mine = S.blob, n = copies(), url = relayUrl();   // 대답은 첫 화면으로 간 뒤에 올 수 있어서, 지금 손님 것일 때만 화면을 바꿉니다
+  var mine = S.blob, n = copies(), url = relayUrl(), sum = priceOf(n), name = (L && L.name) || "";   // 대답은 첫 화면으로 간 뒤에 올 수 있어서, 지금 손님 것일 때만 화면을 바꿉니다
   sendCopies(n, function(){ return fetch(url+"/print-epson?bg="+bg, { method:"POST", headers:{"Content-Type":"image/jpeg"}, body:mine }); })
     .then(function(){
       if (S.blob !== mine) return;
@@ -3335,7 +3351,7 @@ function printEpson(){
       if (!motion) say("프린터로 보냈습니다. 잠시 뒤 사진이 나옵니다.", 8000);
     })
     .catch(function(e){
-      if (S.blob !== mine){ console.warn("앞 손님 인화 실패", e); return; }
+      if (S.blob !== mine){ console.warn("앞 손님 인화 실패", e); notifyFail(name, n - (e.sent||0), sum); return; }
       closePrintMotion();
       say(copiesLeft(n, e.sent)+"인화를 보내지 못했습니다. 맥에서 인화 서버가 켜져 있는지 확인해 주세요.\n("+relayUrl()+" · "+(e && e.message || e)+")", 0);
     })
@@ -3408,7 +3424,8 @@ function printInstax(){
   S.printing = true; syncPrintBtn();
   var motion = openPrintMotion(enabledLayouts()[cur], null, goHome);   // 엡손과 같이 인화 모션 → 다 되면 5초 뒤 첫 화면(사용자 요청)
   if (motion) hush(); else say("인화하는 중입니다…", 0);
-  var mine = S.blob;   // 인스탁스는 다 뽑은 뒤에 대답해서(1분 40초쯤) 보통 첫 화면으로 간 뒤에 옵니다. 지금 손님 것일 때만 화면을 바꿉니다
+  var mine = S.blob, sum = priceOf(1), name = "인스탁스 "+((enabledLayouts()[cur]||{}).name||"");
+  // 인스탁스는 다 뽑은 뒤에 대답해서(1분 40초쯤) 보통 첫 화면으로 간 뒤에 옵니다. 지금 손님 것일 때만 화면을 바꿉니다
   instaxTone(S.blob, enabledLayouts()[cur])
     .then(function(b){ return fetch(url+"/print", { method:"POST", headers:{"Content-Type":"image/jpeg"}, body:b }); })
     .then(function(r){ return r.json(); })
@@ -3421,7 +3438,7 @@ function printInstax(){
       if (!motion) say("사진이 나오고 있습니다. 색이 다 올라올 때까지 1~2분 기다려 주세요.", 8000);
     })
     .catch(function(e){
-      if (S.blob !== mine){ console.warn("앞 손님 인화 실패", e); return; }
+      if (S.blob !== mine){ console.warn("앞 손님 인화 실패", e); notifyFail(name, 1, sum); return; }
       closePrintMotion();
       say(e instanceof TypeError
         ? "인화 맥에 연결하지 못했습니다. 맥에서 인화 서버가 켜져 있는지 확인하세요."
