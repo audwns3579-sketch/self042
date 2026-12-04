@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 56,
+    version: 57,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -162,8 +162,43 @@ function defaultConfig(){
         ],
         texts: []
       }
-    ]
+    ].concat(magNewLayouts())
   };
+}
+/* 매거진 ZIMMER·LOWDEF·ESQUIRE — 5×7 세로(1500 × 2100). 사용자가 준 그림(896 × 1200, 바둑판이 그려진 것)을 투명으로 바꾸고 5×7 로 늘린
+   frames/magZ·L·E.png(오른쪽 아래 반짝이 표시는 지움, 2026-12-04 사용자 요청). 칸은 그림의 뚫린 자리 × (1500/896, 2100/1200) 를 4px 넓힌 값.
+   색은 전용 필름이 맨 앞·처음 선택이고 원본·기본흑백·모노·비비드도 고를 수 있습니다(사용자가 B 를 고름). */
+function magNewLayouts(){
+  return [
+    {
+      id: "magZ", name: "매거진 ZIMMER 1컷", enabled: true, instax: false, style: "frame", bg: "#FFFFFF", shots: 4,
+      looks: [{id:"mag-zimmer", name:"ZIMMER 90s"}].concat(LOOKS()),
+      canvas: { w:1500, h:2100 },
+      frame: null, frameSrc: "frames/magZ.png",
+      slots: [ {x:392, y:452, w:712, h:1234, shot:0} ],
+      texts: []
+    },
+    {
+      id: "magL", name: "매거진 LOWDEF 3컷", enabled: true, instax: false, style: "frame", bg: "#FFFFFF", shots: 6,
+      looks: [{id:"mag-lowdef", name:"LOWDEF 빈티지"}].concat(LOOKS()),
+      canvas: { w:1500, h:2100 },
+      frame: null, frameSrc: "frames/magL.png",
+      slots: [
+        {x:66, y:116, w:1363, h:858, shot:0},
+        {x:69, y:1053, w:642, h:953, shot:1},
+        {x:792, y:1053, w:642, h:953, shot:2}
+      ],
+      texts: []
+    },
+    {
+      id: "magE", name: "매거진 ESQUIRE 1컷", enabled: true, instax: false, style: "frame", bg: "#111111", shots: 4,
+      looks: [{id:"mag-esquire", name:"ESQUIRE 흑백"}].concat(LOOKS()),
+      canvas: { w:1500, h:2100 },
+      frame: null, frameSrc: "frames/magE.png",
+      slots: [ {x:0, y:0, w:1500, h:2100, shot:0} ],
+      texts: []
+    }
+  ];
 }
 
 /* 보정 한 가지는 숫자 묶음입니다. 같은 숫자로 미리보기(CSS)와
@@ -215,6 +250,17 @@ function defaultFilters(){
     newFilter({id:"polaroid", name:"폴라로이드", lut:POLAROID_LUT, lutAmount:100}),
     newFilter({id:"film90",   name:"90s 필름",  lut:FILM90_LUT,   lutAmount:100}),
     newFilter({id:"hwabo",    name:"화보",      lut:HWABO_LUT,    lutAmount:100})
+  ].concat(magNewFilters());
+}
+/* 매거진 ZIMMER·LOWDEF·ESQUIRE 전용 필름(그 프레임 색 목록 맨 앞에만 나옵니다). 그레인은 filmGrainInto(모노는 9) */
+function magNewFilters(){
+  return [
+    newFilter({id:"mag-zimmer",  name:"ZIMMER 90s",    brightness:103, contrast:112, saturate:106,
+              smooth:35, detail:74, fade:8, grain:18, tint:{color:"#FF9E5E", mode:"soft-light", amount:14}}),
+    newFilter({id:"mag-lowdef",  name:"LOWDEF 빈티지", brightness:104, contrast:106, saturate:95, sepia:10,
+              smooth:40, detail:72, fade:12, grain:16, tint:{color:"#FFE0B2", mode:"soft-light", amount:12}}),
+    newFilter({id:"mag-esquire", name:"ESQUIRE 흑백",  brightness:102, contrast:120, saturate:0,
+              smooth:45, detail:74, fade:8, grain:22})
   ];
 }
 var BLEND_MODES = [
@@ -544,7 +590,16 @@ function migrate(cfg){
   if (cfg.version < 56) (cfg.filters || []).forEach(function(f){
     if (f.id === "monob"){ f.grain = 9; f.grainSize = 1.3; delete f.grainRough; delete f.glow; }
   });
-  if (cfg.version >= 8){ cfg.version = 56; return cfg; }
+  // 매거진 ZIMMER·LOWDEF·ESQUIRE 와 전용 필름을 맨 뒤에 더합니다(사용자 요청 2026-12-04). 같은 id 가 있으면 두고, 한 번만
+  if (cfg.version < 57){
+    if (cfg.filters && cfg.filters.length) magNewFilters().forEach(function(d){
+      if (!cfg.filters.some(function(f){ return f.id === d.id; })) cfg.filters.push(d);
+    });
+    if (cfg.layouts) magNewLayouts().forEach(function(d){
+      if (!cfg.layouts.some(function(l){ return l.id === d.id; })) cfg.layouts.push(d);
+    });
+  }
+  if (cfg.version >= 8){ cfg.version = 57; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
