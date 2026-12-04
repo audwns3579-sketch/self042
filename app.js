@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 58,
+    version: 59,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -187,29 +187,10 @@ function pop6Layout(){
 }
 /* 매거진 ZIMMER·LOWDEF·ESQUIRE — 5×7 세로(1500 × 2100). 사용자가 준 그림(896 × 1200, 바둑판이 그려진 것)을 투명으로 바꾸고 5×7 로 늘린
    frames/magZ·L·E.png(오른쪽 아래 반짝이 표시는 지움, 2026-12-04 사용자 요청). 칸은 그림의 뚫린 자리 × (1500/896, 2100/1200) 를 4px 넓힌 값.
-   색은 전용 필름이 맨 앞·처음 선택이고 원본·기본흑백·모노·비비드도 고를 수 있습니다(사용자가 B 를 고름). */
+   색은 전용 필름이 맨 앞·처음 선택이고 원본·기본흑백·모노·비비드도 고를 수 있습니다(사용자가 B 를 고름).
+   ZIMMER·LOWDEF 는 2026-12-04 에 뺐습니다(사용자 요청). 그림 frames/magZ·L.png 와 전용 필름 숫자는 남아 있습니다. */
 function magNewLayouts(){
   return [
-    {
-      id: "magZ", name: "매거진 ZIMMER 1컷", enabled: true, instax: false, style: "frame", bg: "#FFFFFF", shots: 4,
-      looks: [{id:"mag-zimmer", name:"ZIMMER 90s"}].concat(LOOKS()),
-      canvas: { w:1500, h:2100 },
-      frame: null, frameSrc: "frames/magZ.png",
-      slots: [ {x:392, y:452, w:712, h:1234, shot:0} ],
-      texts: []
-    },
-    {
-      id: "magL", name: "매거진 LOWDEF 3컷", enabled: true, instax: false, style: "frame", bg: "#FFFFFF", shots: 6,
-      looks: [{id:"mag-lowdef", name:"LOWDEF 빈티지"}].concat(LOOKS()),
-      canvas: { w:1500, h:2100 },
-      frame: null, frameSrc: "frames/magL.png",
-      slots: [
-        {x:66, y:116, w:1363, h:858, shot:0},
-        {x:69, y:1053, w:642, h:953, shot:1},
-        {x:792, y:1053, w:642, h:953, shot:2}
-      ],
-      texts: []
-    },
     {
       id: "magE", name: "매거진 ESQUIRE 1컷", enabled: true, instax: false, style: "frame", bg: "#111111", shots: 4,
       looks: [{id:"mag-esquire", name:"ESQUIRE 흑백"}].concat(LOOKS()),
@@ -621,7 +602,9 @@ function migrate(cfg){
   }
   // 매거진 STUDIO 1컷(6번)을 맨 뒤에 더합니다(사용자 요청 2026-12-04). 같은 id 가 있으면 두고, 한 번만
   if (cfg.version < 58 && cfg.layouts && !cfg.layouts.some(function(l){ return l.id === "mag6"; })) cfg.layouts.push(pop6Layout());
-  if (cfg.version >= 8){ cfg.version = 58; return cfg; }
+  // 매거진 ZIMMER·LOWDEF 를 뺍니다(사용자 요청 2026-12-04). 한 번만
+  if (cfg.version < 59 && cfg.layouts) cfg.layouts = cfg.layouts.filter(function(l){ return l.id !== "magZ" && l.id !== "magL"; });
+  if (cfg.version >= 8){ cfg.version = 59; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -938,8 +921,9 @@ function buildModes(){
   var curL = list[cur], curG = orientList(curL);
   // 견본 3(사용자 요청 2026-12-02): 왼쪽 큰 미리보기 + 오른쪽 목록. 목록을 누르면 미리보기만 바뀌고, "이 프레임으로 찍기"로 넘어갑니다
   var capL = curG.length ? curG[0] : curL, cw = capL.canvas.w, ch = capL.canvas.h, cn = shotCount(capL);   // 미리보기 밑 "5×7 VERTICAL · 8 CUTS"(패션 스튜디오에서만 보임)
+  var sc = $("modes").querySelector(".p3-scroll"), st = sc ? sc.scrollTop : 0;   // 목록을 다시 그려도 내려 둔 자리 그대로
   $("modes").innerHTML = '<div class="p3-big">'+miniHtml(capL, 640)+
-    '<p class="p3-cap">'+Math.round(Math.min(cw,ch)/300)+'×'+Math.round(Math.max(cw,ch)/300)+' '+(cw>ch ? "HORIZONTAL" : "VERTICAL")+' · '+cn+(cn>1 ? " CUTS" : " CUT")+'</p></div><div class="p3-list">'+
+    '<p class="p3-cap">'+Math.round(Math.min(cw,ch)/300)+'×'+Math.round(Math.max(cw,ch)/300)+' '+(cw>ch ? "HORIZONTAL" : "VERTICAL")+' · '+cn+(cn>1 ? " CUTS" : " CUT")+'</p></div><div class="p3-list"><div class="p3-scroll">'+
     list.map(function(L,i){
       var grp = orientList(L);
       if (grp.length && grp[0] !== L) return "";   // 같은 묶음의 두 번째(가로)는 줄을 따로 두지 않습니다
@@ -947,7 +931,8 @@ function buildModes(){
       return '<button class="p3-item" data-i="'+i+'" aria-pressed="'+on+'">'+miniHtml(L, 72)+
         '<span class="mode-name">'+escapeHtml(grp.length ? ORIENT_NAME : L.name)+'</span>'+
         '<span class="mode-sub">'+shootTotal(L)+'장 찍고 '+shotCount(L)+'장 고르기</span></button>';
-    }).join("")+'<button class="btn primary" id="p3Go">이 프레임으로 찍기</button></div>';
+    }).join("")+'</div><button class="btn primary" id="p3Go">이 프레임으로 찍기</button></div>';   // 목록만 스크롤, 찍기 버튼은 늘 보임(사용자 요청 2026-12-04)
+  if (sc) $("modes").querySelector(".p3-scroll").scrollTop = st;
   syncLook();
   updateShotNote();
   syncIdle();
@@ -2611,8 +2596,8 @@ function openPick(L, need, imported){
   $("pickQuit").hidden = !CFG.backBtn;
   show(pickEl);
   fitPick();
+  popOpen();   // 6번 매거진 STUDIO 만 색 고르기 판(먼저 펴야 fitGrid 가 그 높이를 뺍니다)
   fitGrid();
-  popOpen();   // 6번 매거진 STUDIO 만 색 고르기 판
   refreshPick();
   if (P.stop) P.stop();
   P.stop = countdown($("pickTimer"), pickTimeUp);   // 고르기도 2분(사용자 요청)
@@ -2756,17 +2741,20 @@ function setPickAr(){
 /* 가로 화면: 찍은 사진이 스크롤 없이 왼쪽 칸에 다 보이게 크기를 정합니다(사용자 요청). 4장 2×2, 8장 4×2, 10장 5×2 */
 function fitGrid(){
   var g=$("pickGrid"), n=g.children.length;
-  g.style.gridTemplateColumns=""; g.style.width="";
+  g.style.gridTemplateColumns=""; g.style.width=""; g.style.maxHeight="";
   if (pickEl.hidden || !n || innerWidth < innerHeight) return;
-  var left=g.parentElement, guide=left.querySelector(".guide"), gap=16;
-  var sq = CFG.theme === "studio";   // 패션 스튜디오: 한 줄 4칸 정사각(3번 시안, index.html .pk aspect-ratio:1)
-  var cols = sq ? Math.min(4, n) : n <= 4 ? Math.min(2, n) : Math.ceil(n/2), rows=Math.ceil(n/cols);
+  var left=g.parentElement, guide=left.querySelector(".guide"), pop=$("popPick"), gap=16;
+  var sq = CFG.theme === "studio";   // 패션 스튜디오: 한 줄 3칸 정사각을 크게, 넘치면 목록 안에서 스크롤(사용자 요청 2026-12-04, 예전엔 4칸을 화면에 다 맞춤)
+  var cols = sq ? Math.min(3, n) : n <= 4 ? Math.min(2, n) : Math.ceil(n/2), rows=Math.ceil(n/cols);
   var s0=(P.L && P.L.slots[0]) || {w:1,h:1}, ar=sq ? 1 : s0.w/s0.h;
-  var availW=left.clientWidth - 4, availH=left.clientHeight - (guide ? guide.offsetHeight + 14 + gap : 0) - 4;
-  var w=Math.floor(Math.min((availW-gap*(cols-1))/cols, (availH-gap*(rows-1))/rows*ar));
+  var availW=left.clientWidth - 4, availH=left.clientHeight - (guide ? guide.offsetHeight + 14 + gap : 0) - (pop && !pop.hidden ? pop.offsetHeight + gap : 0) - 4;
+  var sb = 20;   // 스크롤 막대 자리(넘칠 때만)
+  var w=Math.floor(sq ? (availW-sb-gap*(cols-1))/cols : Math.min((availW-gap*(cols-1))/cols, (availH-gap*(rows-1))/rows*ar));
   if (w < 80) return;   // 창이 아주 작으면 예전 목록(스크롤) 그대로
+  if (!sq || rows*w + gap*(rows-1) <= availH) sb = 0;
   g.style.gridTemplateColumns="repeat("+cols+", "+w+"px)";
-  g.style.width=(cols*w + gap*(cols-1) + 4)+"px";   // 4: 목록 오른쪽 안쪽 여백
+  g.style.width=(cols*w + gap*(cols-1) + 4 + sb)+"px";   // 4: 목록 오른쪽 안쪽 여백
+  if (sq) g.style.maxHeight=Math.max(w, availH)+"px";   // 남는 높이까지, 넘치면 스크롤(한 줄은 늘 다 보이게)
 }
 window.addEventListener("resize", fitGrid);
 /* 프레임을 바꾸면 칸 수가 달라집니다. 넘치는 고른 사진은 뒤에서부터 뺍니다. */
