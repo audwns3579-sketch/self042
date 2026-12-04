@@ -7,7 +7,7 @@
    ══════════════════════════════════════════ */
 function defaultConfig(){
   return {
-    version: 57,
+    version: 58,
     brand: "STUDIO 042",
     timer: 5,
     filter: "none",
@@ -162,7 +162,27 @@ function defaultConfig(){
         ],
         texts: []
       }
-    ].concat(magNewLayouts())
+    ].concat(magNewLayouts(), [pop6Layout()])
+  };
+}
+/* 매거진 STUDIO 1컷(견본 6번 최종안, 견본/매거진 커버 5종/covers.html #i, 사용자 요청 2026-12-04) — 5×7 세로(1500 × 2100, 견본 794 × 1112 × 1500/794).
+   사진 1장이 꽉 차고, 그 위에 손님이 고른 색의 종이 테두리(popBand: 색 + 종이 질감 frames/mag6_paper.jpg, 창과 STUDIO 글자 자리는 뚫림),
+   그 위에 사람만 오린 사진을 위 테두리(제목) 안에서만 다시 그려 사람이 프레임 밖으로 나옵니다(clip, 양옆·아래 테두리는 안 넘음).
+   색은 찍은 뒤 사진 고르기 화면의 동그라미 판(popPick)에서 자유롭게 고르고, 손님마다 블러시(POP_DEFAULT)부터.
+   글씨 3줄은 늘 프레임 색({frame}) + 옅은 그림자. frames/mag6.png 는 목록·첫 화면 미리보기용(블러시)이고 인화에는 안 씁니다. */
+function pop6Layout(){
+  return {
+    id: "mag6", name: "매거진 STUDIO 1컷", enabled: true, instax: false, style: "frame", bg: "#FFFFFF", shots: 4,
+    looks: LOOKS(),
+    canvas: { w:1500, h:2100 },
+    frame: null, frameSrc: "frames/mag6.png",
+    pop: { win:[53, 331, 1394, 1717], title:{ text:"STUDIO", y:298.5, size:325, w:1394 }, clip:[53, 0, 1394, 2048] },
+    slots: [ {x:0, y:0, w:1500, h:2100, shot:0} ],
+    texts: [
+      {content:"SELF PORTRAIT", x:98, y:408, size:36, font:"archivo", align:"left", color:"{frame}", shadow:true},
+      {content:"{season}", x:1402, y:408, size:36, font:"archivo", align:"right", color:"{frame}", shadow:true},
+      {content:"MAIN CHARACTER.", x:1402, y:1990, size:57, ls:-0.6, font:"archivo", align:"right", color:"{frame}", shadow:true}
+    ]
   };
 }
 /* 매거진 ZIMMER·LOWDEF·ESQUIRE — 5×7 세로(1500 × 2100). 사용자가 준 그림(896 × 1200, 바둑판이 그려진 것)을 투명으로 바꾸고 5×7 로 늘린
@@ -599,7 +619,9 @@ function migrate(cfg){
       if (!cfg.layouts.some(function(l){ return l.id === d.id; })) cfg.layouts.push(d);
     });
   }
-  if (cfg.version >= 8){ cfg.version = 57; return cfg; }
+  // 매거진 STUDIO 1컷(6번)을 맨 뒤에 더합니다(사용자 요청 2026-12-04). 같은 id 가 있으면 두고, 한 번만
+  if (cfg.version < 58 && cfg.layouts && !cfg.layouts.some(function(l){ return l.id === "mag6"; })) cfg.layouts.push(pop6Layout());
+  if (cfg.version >= 8){ cfg.version = 58; return cfg; }
 
   // 예전 보정은 이름만 있었습니다. 같은 이름의 새 보정으로 바꿔 끼웁니다.
   if (!Array.isArray(cfg.filters) || !cfg.filters.length){
@@ -750,6 +772,7 @@ function show(el){ [setupEl,shootEl,pickEl,stickerEl,resultEl,adminEl].forEach(f
   if (el===setupEl && setupCam) setupCam.fail = false;   // setupCam 은 아래에서 만들어져서, 앱을 처음 열 때는 아직 없습니다
   if (el===setupEl && typeof showStep==="function"){
     frameColorId = null;   // 다음 손님은 예전 색부터
+    popHex = POP_DEFAULT; popPos = null;   // 6번 프레임 색도 블러시부터
     S.copies = 1; S.partial = 0; S.told = 0;   // 장수·알림도 손님마다 처음부터
     CFG.filter = shownFilters()[0].id;   // 색도 손님마다 원본부터(앞 손님이 흑백·비비드를 골라도, 사용자 요청)
     showStep(firstStep()); orientFixed = false; syncIdle();
@@ -779,7 +802,13 @@ function isLandscape(l){ return l.canvas.w >= l.canvas.h; }
 function instaxFrames(o){
   return CFG.layouts.filter(function(l){ return l.enabled && l.instax && isLandscape(l) === (o === "h"); });
 }
-function normalLayouts(){ return CFG.layouts.filter(function(l){ return l.enabled && !l.instax; }); }
+// 손님 목록은 고르는 장 수가 적은 것부터(1장 → 9장). 같은 장 수끼리는 설정 순서 그대로(사용자 요청 2026-12-04)
+function normalLayouts(){
+  var a = CFG.layouts.filter(function(l){ return l.enabled && !l.instax; });
+  var at = a.map(function(l, i){ return { l:l, i:i, n:shotCount(l) }; });
+  at.sort(function(p, q){ return p.n - q.n || p.i - q.i; });
+  return at.map(function(p){ return p.l; });
+}
 function enabledLayouts(){ return instaxOn() ? instaxFrames(instaxOrient) : normalLayouts(); }
 
 /* ── 배경 목록 ─────────────────────────────
@@ -815,12 +844,15 @@ function needShots(L){
 // L.shots: 프레임마다 찍는 장 수(흑백 3컷 띠는 3장 고르니 6장, 사용자 요청). 없으면 PICK_SHOTS(10)
 function shootTotal(L){ return pickMode() ? Math.max(L.shots || PICK_SHOTS, needShots(L)) : shotCount(L); }
 function fontOf(t){
+  if (t.font==="archivo") return (t.weight||800)+" "+t.size+"px Archivo, sans-serif";   // 6번 매거진 STUDIO 글씨
   return (t.font==="display")
     ? t.size+"px Anton, sans-serif"
     : (t.weight||500)+" "+t.size+"px 'IBM Plex Sans KR', sans-serif";   // weight 는 관리자 칸 없는 기본값 전용
 }
 function resolveText(s){
-  return String(s).replace(/\{brand\}/g, CFG.brand).replace(/\{date\}/g, today()).replace(/\{ymd\}/g, today().slice(2));   // {ymd} = 26.12.02
+  var d = new Date(), m = d.getMonth()+1;   // {season} = WINTER 2026 (3~5 봄 · 6~8 여름 · 9~11 가을 · 12~2 겨울)
+  var season = (m>=3&&m<=5 ? "SPRING" : m>=6&&m<=8 ? "SUMMER" : m>=9&&m<=11 ? "AUTUMN" : "WINTER")+" "+d.getFullYear();
+  return String(s).replace(/\{season\}/g, season).replace(/\{brand\}/g, CFG.brand).replace(/\{date\}/g, today()).replace(/\{ymd\}/g, today().slice(2));   // {ymd} = 26.12.02
 }
 
 /* ══════════════════════════════════════════
@@ -976,7 +1008,7 @@ function setupLive(){
 function lookOf(L){ return (L && L.look) ? filterById(L.look) : null; }
 /* "색을 골라주세요"(보정 버튼)는 인생네컷·폴라로이드 6컷·흑백 3컷·인스탁스 와이드에만 보입니다(사용자 요청). 카메라 8컷은 첫 번째 보정(원본).
    L.looks 가 있으면(흑백 3컷·인스탁스) 그 목록에서 설정에서 켜 둔 보정만 보여줍니다 */
-var COLOR_PICK = ["film8", "pol6v", "pol6h", "bw3", "magA", "magB", "magC", "grid9", "wl1", "wl2", "wp1", "wp2"];
+var COLOR_PICK = ["film8", "pol6v", "pol6h", "bw3", "magA", "magB", "magC", "grid9", "magZ", "magL", "magE", "mag6", "wl1", "wl2", "wp1", "wp2"];
 function looksOf(L){ return (L && L.looks) ? L.looks.filter(function(l){ return filterById(l.id).enabled; }) : shownFilters(); }
 function syncLook(){
   var L = enabledLayouts()[cur], look = lookOf(L), pick = !look && !!L && COLOR_PICK.indexOf(L.id) >= 0;
@@ -2241,6 +2273,84 @@ var FRAME_COLORS = {
     { id:"pinkchk", name:"핑크 체커", dot:"chk:#F9C6DC", check:"#F9C6DC", spark:"#F07AAE", bg:"#F9C6DC" }
   ]
 };
+/* 6번 매거진 STUDIO 테두리 색. 손님이 사진 고르기 화면의 판(popPick)에서 고르고, 손님마다 블러시(POP_HSV)부터 */
+var POP_HSV = { h:346, s:.32, v:.96 };
+function hsvRgb(h, s, v){
+  var c=v*s, x=c*(1-Math.abs((h/60)%2-1)), m=v-c, r=0, g=0, b=0, i=Math.floor(h/60)%6;
+  if (i===0){ r=c; g=x; } else if (i===1){ r=x; g=c; } else if (i===2){ g=c; b=x; } else if (i===3){ g=x; b=c; } else if (i===4){ r=x; b=c; } else { r=c; b=x; }
+  return [Math.round((r+m)*255), Math.round((g+m)*255), Math.round((b+m)*255)];
+}
+function hsvHex(p){ return "#"+hsvRgb(p.h, p.s, p.v).map(function(n){ return ("0"+n.toString(16)).slice(-2); }).join("").toUpperCase(); }
+var POP_DEFAULT = hsvHex(POP_HSV), popHex = POP_DEFAULT, popPos = null, popCache = { hex:null, cv:null };
+/* 고른 색의 종이 테두리(1500 × 2100): 색 → 종이 질감(overlay, 회색 평균 128 이라 색은 그대로 결만) → 창과 STUDIO 글자 자리를 뚫음.
+   색이 같으면 그려 둔 것을 다시 씁니다(고르기 화면에서 끌 때마다 다시 그리지 않게) */
+function popBand(L){
+  var hex = popHex, t = L.pop.title, font = "900 "+t.size+"px Archivo";
+  if (popCache.hex === hex) return Promise.resolve(popCache.cv);
+  return Promise.all([frameImage({ frameSrc:"frames/mag6_paper.jpg" }),
+                      document.fonts ? document.fonts.load(font) : null,
+                      document.fonts ? document.fonts.load("800 36px Archivo") : null])   // 글씨 3줄(fontOf archivo)도 미리 받아 둠
+    .then(function(r){
+      var W=L.canvas.w, H=L.canvas.h, c=document.createElement("canvas"), x=c.getContext("2d"), w=L.pop.win;
+      c.width=W; c.height=H;
+      x.fillStyle=hex; x.fillRect(0, 0, W, H);
+      if (r[0]){ x.globalCompositeOperation="overlay"; x.drawImage(r[0].img, 0, 0, W, H); }
+      x.globalCompositeOperation="destination-out"; x.fillStyle="#000";
+      x.fillRect(w[0], w[1], w[2], w[3]);
+      x.font=font+", sans-serif"; if ("letterSpacing" in x) x.letterSpacing=(-0.02*t.size)+"px";
+      x.textAlign="center"; x.textBaseline="alphabetic";
+      var mw=x.measureText(t.text).width;
+      x.translate(W/2, t.y); x.scale(t.w/mw, 1); x.fillText(t.text, 0, 0);   // 글자 폭을 창 폭(1394)에 맞춤(견본 textLength)
+      popCache = { hex:hex, cv:c };
+      return c;
+    });
+}
+/* 색 고르기 판: 네모(가로 채도 0~100%, 세로 밝기 100~0%) + 세로 띠(색상). 견본 "6_프레임 색 고르기 시험.html" 과 같은 방식(사용자가 완전 자유를 고름) */
+function popOpen(){
+  var on = !!(P.L && P.L.pop);
+  $("popPick").hidden = !on;
+  if (!on) return;
+  if (!popPos) popPos = { h:POP_HSV.h, s:POP_HSV.s, v:POP_HSV.v };
+  [["popSVc","popSV"], ["popHuec","popHue"]].forEach(function(a){
+    var cv=$(a[0]), el=$(a[1]), d=window.devicePixelRatio||1;
+    cv.width=Math.round(el.clientWidth*d); cv.height=Math.round(el.clientHeight*d);
+  });
+  popDrawSV(); popDrawHue(); popSync();
+}
+function popDrawSV(){
+  var cv=$("popSVc"), W=cv.width, H=cv.height, x=cv.getContext("2d"), img=x.createImageData(W, H), p=img.data, i=0, a, b, c;
+  for (b=0;b<H;b++) for (a=0;a<W;a++){
+    c = hsvRgb(popPos.h, a/(W-1), 1-b/(H-1));
+    p[i++]=c[0]; p[i++]=c[1]; p[i++]=c[2]; p[i++]=255;
+  }
+  x.putImageData(img, 0, 0);
+}
+function popDrawHue(){
+  var cv=$("popHuec"), x=cv.getContext("2d"), g=x.createLinearGradient(0, 0, 0, cv.height), k;
+  for (k=0;k<=6;k++) g.addColorStop(k/6, "rgb("+hsvRgb(k*60%360, 1, 1).join(",")+")");
+  x.fillStyle=g; x.fillRect(0, 0, cv.width, cv.height);
+}
+function popSync(){
+  $("popDot").style.left = (popPos.s*$("popSV").clientWidth)+"px";
+  $("popDot").style.top = ((1-popPos.v)*$("popSV").clientHeight)+"px";
+  $("popBar").style.top = (popPos.h/360*$("popHue").clientHeight)+"px";
+  $("popChip").style.background = popHex; $("popHexTxt").textContent = popHex;
+}
+function popDrag(el, fn){
+  el.addEventListener("pointerdown", function(e){ el.setPointerCapture(e.pointerId); fn(e); });
+  el.addEventListener("pointermove", function(e){ if (el.hasPointerCapture(e.pointerId)) fn(e); });
+}
+function popClamp(n){ return n<0 ? 0 : n>1 ? 1 : n; }
+popDrag($("popSV"), function(e){
+  var r=$("popSV").getBoundingClientRect();
+  popPos.s = popClamp((e.clientX-r.left)/r.width); popPos.v = 1-popClamp((e.clientY-r.top)/r.height);
+  popHex = hsvHex(popPos); popSync(); renderPick();   // renderPick 은 그리는 중이면 끝난 뒤 한 번만 더 그림
+});
+popDrag($("popHue"), function(e){
+  var r=$("popHue").getBoundingClientRect();
+  popPos.h = Math.min(359.9, popClamp((e.clientY-r.top)/r.height)*360);
+  popHex = hsvHex(popPos); popDrawSV(); popSync(); renderPick();
+});
 var frameColorId = null;   // 손님이 고른 색. null 이면 첫 번째(예전 색). 프레임을 새로 고르면 비웁니다
 function frameColor(L){
   var list = L && FRAME_COLORS[L.id]; if (!list) return null;
@@ -2367,9 +2477,11 @@ function renderPrint(L, shots, lk, flip, quick){
   return Promise.all([getImage(bgKeyFor(L)), frameImage(L),
                       (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve(),
                       L.underSrc ? frameImage({ frameSrc:L.underSrc }) : null,
-                      L.underSrc ? personSegmenter() : null])
+                      (L.underSrc || L.pop) ? personSegmenter() : null,
+                      L.pop ? popBand(L) : null])
     .then(function(r){
-      var bg=r[0], fr=r[1], under=r[3], seg=r[4];
+      var bg=r[0], fr=r[1], under=r[3] || (r[5] ? { img:r[5] } : null), seg=r[4];
+      if (L.pop) fr = null;   // 6번: 테두리는 고른 색으로 그린 popBand(under)이고, frameSrc 는 목록 미리보기용
       if (bg) ctx.drawImage(bg.img, 0,0, W, H);
       if (L.style === "film") drawFilmBack(ctx, L);
       if (L.style === "bw"){ ctx.fillStyle = bwColor(L); ctx.fillRect(0,0,W,H); }
@@ -2394,6 +2506,8 @@ function renderPrint(L, shots, lk, flip, quick){
       if (under){
         var person = (seg && !quick) ? personCut(seg, c) : null;
         ctx.drawImage(under.img, 0,0, W, H);
+        ctx.save();
+        if (L.pop){ var cl = L.pop.clip; ctx.beginPath(); ctx.rect(cl[0], cl[1], cl[2], cl[3]); ctx.clip(); }   // 6번: 사람은 위 테두리(제목) 쪽으로만 나옴
         if (person){ ctx.drawImage(person, 0, 0); free(person); }
         cuts.forEach(function(k){   // 미리보기: 사진에서 오려 둔 사람을 사진과 같은 자리·배율·뒤집기·모서리로
           if (k.src.__pc === undefined) k.src.__pc = personCut(seg, k.src);
@@ -2405,6 +2519,7 @@ function renderPrint(L, shots, lk, flip, quick){
           ctx.drawImage(pc, b.sx, b.sy, b.cw, b.ch, s.x, s.y, s.w, s.h);
           ctx.restore();
         });
+        ctx.restore();
       }
       if (L.style === "film") drawFilmText(ctx, L);
 
@@ -2415,10 +2530,11 @@ function renderPrint(L, shots, lk, flip, quick){
       }
 
       var drawText = function(t){
-        ctx.fillStyle=t.color; ctx.font=fontOf(t); ctx.textAlign=t.align; ctx.textBaseline="alphabetic";
+        ctx.fillStyle = t.color === "{frame}" ? popHex : t.color; ctx.font=fontOf(t); ctx.textAlign=t.align; ctx.textBaseline="alphabetic";
         if ("letterSpacing" in ctx) ctx.letterSpacing = (t.ls||0)+"px";   // 자간 (ls). 옛 브라우저는 없이 그립니다
         // rot: 글자를 (x, y) 를 중심으로 돌립니다. -90 이면 아래에서 위로 읽는 세로 글씨입니다.
         ctx.save(); ctx.translate(t.x, t.y); ctx.rotate((t.rot||0)*Math.PI/180);
+        if (t.shadow){ ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 6*k; ctx.shadowOffsetY = 2*k; }   // 6번: 밝은 옷·피부 위에서도 글씨가 읽히게(견본 0 1px 3px)
         // stroke: 글자 테두리 색, sw: 선 굵기(안쪽 절반은 글자에 덮여 바깥 절반만 보임)
         if (t.stroke){ ctx.lineJoin="round"; ctx.lineWidth=t.sw||4; ctx.strokeStyle=t.stroke; ctx.strokeText(resolveText(t.content), 0, 0); }
         ctx.fillText(resolveText(t.content), 0, 0);
@@ -2496,6 +2612,7 @@ function openPick(L, need, imported){
   show(pickEl);
   fitPick();
   fitGrid();
+  popOpen();   // 6번 매거진 STUDIO 만 색 고르기 판
   refreshPick();
   if (P.stop) P.stop();
   P.stop = countdown($("pickTimer"), pickTimeUp);   // 고르기도 2분(사용자 요청)
@@ -3563,9 +3680,9 @@ $("motionBtns").addEventListener("click", function(e){
 });
 /* 장수 고르기와 가격(사용자 요청). 앱은 돈을 받지 않고 보여주기만 합니다. 인스탁스는 1장만 뽑습니다. */
 /* 첫 장 값: 매거진 커버 8,000 · 나머지(인스탁스 와이드 포함) 10,000, 추가 한 장 2,000 (사용자 요청 2026-12-03). 저장된 설정에 없는 값이라 프레임 id 로 고릅니다 */
-var PRICE = 10000, PRICE_MAGB = 8000, PRICE_INSTAX = 10000, ADD_PRICE = 2000, MAX_COPIES = 5;   // 추가 한 장 값은 모두 같음
+var PRICE = 10000, PRICE_ONE = 8000, PRICE_INSTAX = 10000, ADD_PRICE = 2000, MAX_COPIES = 5;   // 추가 한 장 값은 모두 같음
 function copies(){ return instaxOn() ? 1 : S.copies || 1; }
-function firstPrice(){ var L = enabledLayouts()[cur]; return instaxOn() ? PRICE_INSTAX : (L && L.id === "magB") ? PRICE_MAGB : PRICE; }
+function firstPrice(){ var L = enabledLayouts()[cur]; return instaxOn() ? PRICE_INSTAX : (L && shotCount(L) === 1) ? PRICE_ONE : PRICE; }   // 사진 1장 프레임은 8,000원, 나머지 10,000원(사용자 요청 2026-12-04)
 function priceOf(n){ return firstPrice() + ADD_PRICE*(n-1); }
 function won(v){ return v.toLocaleString("ko-KR")+"원"; }
 /* 인화를 누르면 아이맥에 "프레임 · 장수 · 금액" 알림 창을 띄웁니다(POST /notify, 확인을 누를 때까지 남음, 사용자 요청).
