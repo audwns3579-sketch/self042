@@ -1180,6 +1180,10 @@ $("brandEdit").addEventListener("input", function(e){
   CFG.brand = e.target.value.trim() || "STUDIO 042"; saveConfig();
 });
 
+/* 손님 화면에서 그림을 꾹 누르면 크롬 메뉴(이미지 저장·복사·검사)가 뜨고, 끌면 그림이 빠져나옵니다(사용자 2026-12-04, PC 터치 모니터).
+   관리자 화면만 빼고 둘 다 막습니다(관리자는 글자 칸 붙여 넣기 메뉴를 씀). */
+document.addEventListener("contextmenu", function(e){ if (!e.target.closest || !e.target.closest("#admin")) e.preventDefault(); });
+document.addEventListener("dragstart", function(e){ if (e.target.tagName === "IMG" && !e.target.closest("#admin")) e.preventDefault(); });
 /* 이름을 4초 꾹 누르면 관리자(사용자 요청, 예전 0.75초). 이름 칸은 readonly 라 손님이 고칠 수 없습니다 */
 (function(){
   var t=null;
