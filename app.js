@@ -982,7 +982,13 @@ function setupLive(){
         x.restore();
       });
       if (under && under.complete) x.drawImage(under, 0, 0, cv.width, cv.height);
+      // 앱이 써 넣는 글자(STUDIO 1컷 세 줄, 매거진 커버 날짜)도 인화처럼(사용자 요청 2026-12-04). over 는 프레임 그림 위, 나머지는 아래
+      x.setTransform(k,0,0,k,0,0);
+      L.texts.forEach(function(t){ if (!t.over) drawLayoutText(x, t, k); });
+      x.setTransform(1,0,0,1,0,0);
       if (over && over.complete) x.drawImage(over, 0, 0, cv.width, cv.height);
+      x.setTransform(k,0,0,k,0,0);
+      L.texts.forEach(function(t){ if (t.over) drawLayoutText(x, t, k); });
     }
     requestAnimationFrame(frame);
   })();
@@ -2496,6 +2502,19 @@ function lookCanvas(src, f, w, h){
 /* quick: 고르기 화면 미리보기. 긴 쪽 PREVIEW_LONG 으로 작게 그립니다(부스 PC 에서 누를 때마다 1~2초 걸리던 것, 사용자 요청 2026-12-03).
    그리는 좌표는 그대로 인화지(L.canvas) 기준이고 ctx.scale 로 줄입니다. 인화용은 원래 크기 그대로입니다. */
 var PREVIEW_LONG = 1000;
+/* 레이아웃 글자 한 줄(인화·고르기 미리보기·첫 화면 미리보기가 같이 씀). ctx 는 인화 좌표로 k 배 줄여 둔 상태 */
+function drawLayoutText(ctx, t, k){
+  ctx.fillStyle = t.color === "{frame}" ? popHex : t.color; ctx.font=fontOf(t); ctx.textAlign=t.align; ctx.textBaseline="alphabetic";
+  if ("letterSpacing" in ctx) ctx.letterSpacing = (t.ls||0)+"px";   // 자간 (ls). 옛 브라우저는 없이 그립니다
+  // rot: 글자를 (x, y) 를 중심으로 돌립니다. -90 이면 아래에서 위로 읽는 세로 글씨입니다.
+  ctx.save(); ctx.translate(t.x, t.y); ctx.rotate((t.rot||0)*Math.PI/180);
+  if (t.shadow){ ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 6*k; ctx.shadowOffsetY = 2*k; }   // 6번: 밝은 옷·피부 위에서도 글씨가 읽히게(견본 0 1px 3px)
+  // stroke: 글자 테두리 색, sw: 선 굵기(안쪽 절반은 글자에 덮여 바깥 절반만 보임)
+  if (t.stroke){ ctx.lineJoin="round"; ctx.lineWidth=t.sw||4; ctx.strokeStyle=t.stroke; ctx.strokeText(resolveText(t.content), 0, 0); }
+  ctx.fillText(resolveText(t.content), 0, 0);
+  ctx.restore();
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+}
 function renderPrint(L, shots, lk, flip, quick){
   var c=document.createElement("canvas"), W=L.canvas.w, H=L.canvas.h, k=quick ? Math.min(1, PREVIEW_LONG/Math.max(W,H)) : 1;
   c.width=Math.round(W*k); c.height=Math.round(H*k);
@@ -2558,18 +2577,7 @@ function renderPrint(L, shots, lk, flip, quick){
         ctx.setLineDash([]);
       }
 
-      var drawText = function(t){
-        ctx.fillStyle = t.color === "{frame}" ? popHex : t.color; ctx.font=fontOf(t); ctx.textAlign=t.align; ctx.textBaseline="alphabetic";
-        if ("letterSpacing" in ctx) ctx.letterSpacing = (t.ls||0)+"px";   // 자간 (ls). 옛 브라우저는 없이 그립니다
-        // rot: 글자를 (x, y) 를 중심으로 돌립니다. -90 이면 아래에서 위로 읽는 세로 글씨입니다.
-        ctx.save(); ctx.translate(t.x, t.y); ctx.rotate((t.rot||0)*Math.PI/180);
-        if (t.shadow){ ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 6*k; ctx.shadowOffsetY = 2*k; }   // 6번: 밝은 옷·피부 위에서도 글씨가 읽히게(견본 0 1px 3px)
-        // stroke: 글자 테두리 색, sw: 선 굵기(안쪽 절반은 글자에 덮여 바깥 절반만 보임)
-        if (t.stroke){ ctx.lineJoin="round"; ctx.lineWidth=t.sw||4; ctx.strokeStyle=t.stroke; ctx.strokeText(resolveText(t.content), 0, 0); }
-        ctx.fillText(resolveText(t.content), 0, 0);
-        ctx.restore();
-        if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-      };
+      var drawText = function(t){ drawLayoutText(ctx, t, k); };
       // over 가 있는 글자(매거진 커버 날짜)는 프레임 그림 위에, 나머지는 예전처럼 그림 아래에 그립니다
       L.texts.forEach(function(t){ if (!t.over) drawText(t); });
       if (fr) ctx.drawImage(fr.img, 0,0, W, H);
