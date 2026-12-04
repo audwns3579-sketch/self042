@@ -2020,14 +2020,16 @@ function tetherAssign(){
   while (T.files.length && T.queue.length){
     (function(f, idx){
       T.pending++;
+      var hold=T.hold;
       createImageBitmap(f).then(function(bm){
-        var old=S.shots[idx];
+        var old=S.shots[idx], t0=Date.now();
         if (!old || S.cancelled){ bm.close(); return; }
         // 6000px 원본을 한 번에 줄이면 거칠어서, 긴 쪽 1920 으로 곱게 줄인 뒤 보정합니다
         var sc=Math.min(1, 1920/Math.max(bm.width, bm.height)), mid=document.createElement("canvas");
         mid.width=Math.round(bm.width*sc); mid.height=Math.round(bm.height*sc);
         var m=mid.getContext("2d"); m.imageSmoothingQuality="high"; m.drawImage(bm, 0, 0, mid.width, mid.height); bm.close();
         var c=lookShot(mid, mid.width, mid.height); free(mid);
+        if (RLOG.cur) RLOG.cur.swaps.push({ idx:idx, ms:Date.now()-t0, hold:hold });   // 기록: PC 를 멈춘 시간
         if (S.shots[idx]!==old){ free(c); return; }
         S.shots[idx]=c; free(old);
       }).catch(function(e){ console.warn("테더 사진을 읽지 못했습니다", f.name, e); })
@@ -2053,6 +2055,30 @@ function tetherFinish(){
    dark: 평균 밝기(0~255)가 이보다 낮으면 셔터가 눌린 것 / still: 앞 프레임과의 평균 차이가 이보다 작으면 멈춘 것 /
    giveUp: 검게 된 뒤 이 시간 안에 멈춘 장면이 없으면 그 컷은 버리고 다시 기다립니다. */
 var REL = { dark:12, still:6, holdMs:300, giveUpMs:3000 };
+/* 릴리즈 기록(진단, 사용자 요청 2026-12-04: PC 실제 카메라에서 컷이 한 장씩 빠짐). 컷마다 기다린 시간, 가장 어두운 밝기(12 아래면 셔터로 봄),
+   어두워진 횟수(40 아래로 내려간 번 / 그중 12 아래), 검은 화면 뒤 3초 안에 안 멈춰 놓친 횟수, PC 가 멈춘 가장 긴 시간(0.15초 넘는 것)과
+   원본 바꾸기에 걸린 시간을 남깁니다. 최근 10세트를 kv "relLog" 에 두고 관리자 카메라 칸에서 보고 복사합니다. */
+var RLOG = { sets:[], cur:null };
+kvGet("relLog").then(function(v){ if (v && v.length) RLOG.sets = v; }).catch(function(){});
+function rlogStart(L, total){
+  RLOG.cur = { at:Date.now(), name:L ? L.name : "", total:total, tether:!!(TETHER.dir && TETHER.ok), cuts:[], swaps:[] };
+  RLOG.sets.push(RLOG.cur); if (RLOG.sets.length > 10) RLOG.sets.shift();
+}
+function rlogSave(){ kvSet("relLog", RLOG.sets).catch(function(){}); }
+function rlogText(){
+  function sec(ms){ return (Math.round(ms/100)/10)+"초"; }
+  var out = ["밝기는 0~255, 12 아래면 셔터로 봄. 어두워짐 a/b = 40 아래로 내려간 번 / 그중 12 아래. 놓침 = 검은 화면 뒤 3초 안에 안 멈춤. 멈춤 = PC 가 멈춘 시간(언제@)."];
+  RLOG.sets.slice().reverse().forEach(function(g){
+    var d=new Date(g.at);
+    out.push("", (d.getMonth()+1)+"/"+d.getDate()+" "+d.getHours()+":"+("0"+d.getMinutes()).slice(-2)+" "+g.name+" · "+g.total+"장 · 원본 폴더 "+(g.tether ? "켬" : "끔"));
+    g.cuts.forEach(function(c){
+      out.push(" "+c.n+"컷 "+(c.ok ? sec(c.ms) : "취소")+" · 가장 어두움 "+c.min+" · 어두워짐 "+c.dips+"/"+c.darks+" · 놓침 "+c.give+
+        " · 멈춤 최대 "+sec(c.maxGap)+(c.stalls.length ? " ("+c.stalls.join(", ")+")" : ""));
+    });
+    if (g.swaps.length) out.push(" 원본 바꾸기: "+g.swaps.map(function(w){ return (w.idx+1)+"컷 "+sec(w.ms)+(w.hold ? "" : "(촬영 뒤)"); }).join(", "));
+  });
+  return out.join("\n");
+}
 function waitRelease(n, total){
   var v=$("video"), t=document.createElement("canvas"); t.width=64; t.height=36;
   var tc=t.getContext("2d", { willReadFrequently:true });
@@ -2060,10 +2086,12 @@ function waitRelease(n, total){
   $("shootCount").textContent = (n-1)+" / "+total; $("shootCut").hidden = false;   // 찍은 장 수(0부터, 사용자 요청 2026-11-30)
   var iL = enabledLayouts()[cur], iF = lookOf(iL) || activeFilter();   // 패션 스튜디오 왼쪽 카드의 색감·뷰티·프레임
   $("shootInfo").innerHTML = '<p>색감<span>'+escapeHtml(iF ? iF.name : "")+'</span></p><p>뷰티<span>'+(beautyWarp() ? "ON" : "OFF")+'</span></p><p>프레임<span>'+escapeHtml(iL ? iL.name : "")+'</span></p>';
+  var g = { n:n, ok:false, ms:0, min:255, dips:0, darks:0, give:0, maxGap:0, stalls:[] }, t0=Date.now(), last=0, dim=false;
+  function logDone(ok){ g.ok=ok; g.ms=Date.now()-t0; g.stalls=g.stalls.slice(0,5); if (RLOG.cur) RLOG.cur.cuts.push(g); }
   return new Promise(function(resolve){
     var dark=false, darkAt=0, stillFrom=0, prev=null;
     (function tick(){
-      if (S.cancelled || S.enough){ free(t); return resolve(null); }
+      if (S.cancelled || S.enough){ free(t); logDone(false); return resolve(null); }
       tc.drawImage(v, 0, 0, 64, 36);
       var d=tc.getImageData(0, 0, 64, 36).data, cur=new Uint8Array(64*36), sum=0, diff=0, i, j;
       for (i=0, j=0; i<d.length; i+=4, j++){
@@ -2072,12 +2100,18 @@ function waitRelease(n, total){
       }
       var mean=sum/cur.length, change=prev ? diff/cur.length : 255, now=Date.now();
       prev=cur;
+      // 기록: PC 가 멈춘 시간(틱 사이), 가장 어두운 밝기, 어두워진 번(40 아래)·검은 화면 번(12 아래)
+      if (last && now-last > g.maxGap) g.maxGap = now-last;
+      if (last && now-last >= 150) g.stalls.push((Math.round(now-last)/1000).toFixed(2)+"초@"+(Math.round((now-t0)/100)/10));
+      last=now; if (mean < g.min) g.min = Math.round(mean);
+      if (mean < 40){ if (!dim){ dim=true; g.dips++; } } else dim=false;
+      if (mean < REL.dark && !dark) g.darks++;
       if (mean < REL.dark){ dark=true; darkAt=now; stillFrom=0; }
       else if (dark){
-        if (now-darkAt > REL.giveUpMs) dark=false;
+        if (now-darkAt > REL.giveUpMs){ dark=false; g.give++; }
         else if (change < REL.still){
           if (!stillFrom) stillFrom=now;
-          else if (now-stillFrom >= REL.holdMs){ free(t); return resolve(grabFull()); }
+          else if (now-stillFrom >= REL.holdMs){ free(t); logDone(true); return resolve(grabFull()); }
         } else stillFrom=0;
       }
       setTimeout(tick, 30);   // 1초에 약 30번. requestAnimationFrame 은 화면 상태에 따라 느려질 수 있어 쓰지 않습니다
@@ -2197,6 +2231,7 @@ function runSession(){
      컷이 통째로 빠졌습니다(사용자 2026-12-04, PC 실제 카메라). 그래서 촬영 중에는 파일을 모아 두고, 셔터를 잡은 직후(카메라가 찍은 사진을
      보여 주는 동안이라 다음 셔터가 올 수 없는 때)에만 바꿉니다. 남은 것은 tetherFinish 가 바꿉니다. */
   TETHER.hold = true;
+  rlogStart(L, total);
   function next(i){
     if (S.cancelled || S.enough || i>=total) return Promise.resolve();
     return waitRelease(i+1, total).then(function(c){
@@ -2214,6 +2249,7 @@ function runSession(){
     });
   }
   return next(0).then(tetherFinish).then(function(){
+    rlogSave();
     stopShootTimer(); $("doneBtn").hidden=true;
     if (S.cancelled || S.shots.length<need) return;
     if (pick){ stopStream(); releaseAwake(); openPick(L, shotCount(L)); return; }
@@ -3916,7 +3952,15 @@ $("saveBtn").addEventListener("click", function(){
    ══════════════════════════════════════════ */
 function L(){ return CFG.layouts[admIdx]; }
 
+function relLogShow(){ $("relLogView").textContent = RLOG.sets.length ? rlogText() : "아직 기록이 없습니다. 릴리즈로 한 세트 찍으면 생깁니다."; }
+$("relLogCopy").addEventListener("click", function(){
+  var t=rlogText();
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ say("릴리즈 기록을 복사했습니다.", 3000); },
+    function(){ var r=document.createRange(); r.selectNodeContents($("relLogView")); var sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); say("기록을 골라 두었습니다. Ctrl+C 로 복사하세요.", 5000); });
+});
+$("relLogClear").addEventListener("click", function(){ RLOG.sets=[]; RLOG.cur=null; rlogSave(); relLogShow(); });
 function openAdmin(){
+  relLogShow();
   if (!CFG.layouts.length) CFG.layouts = defaultConfig().layouts;
   admIdx = Math.min(admIdx, CFG.layouts.length-1);
   selSlot = L().slots.length ? 0 : -1;

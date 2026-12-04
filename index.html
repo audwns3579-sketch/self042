@@ -1003,6 +1003,12 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;
           <button class="btn sm ghost" id="photoDirOff">폴더 안 쓰기</button>
         </div>
         <p class="note" id="photoDirNote"></p>
+        <!-- 릴리즈 기록(진단, 2026-12-04): 최근 10세트, 컷마다 어두운 정도·PC 멈춘 시간. 컷이 빠지면 복사해서 보내 주세요 -->
+        <div class="row">
+          <button class="btn sm" id="relLogCopy">릴리즈 기록 복사</button>
+          <button class="btn sm ghost" id="relLogClear">기록 지우기</button>
+        </div>
+        <pre class="note" id="relLogView" style="max-height:280px;overflow:auto;white-space:pre-wrap;font-size:13px;line-height:1.5"></pre>
       </div>
 
       <div class="card">
