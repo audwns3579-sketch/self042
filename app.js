@@ -2848,24 +2848,64 @@ function stickerById(id){ for (var i=0;i<STICKERS.length;i++) if (STICKERS[i].id
 function stickerImg(t){ if (!t.img){ t.img = new Image(); t.img.src = t.url; } return t.img; }   // 쓸 때 처음 받습니다
 function tabById(id){ for (var i=0;i<STK_TABS.length;i++) if (STK_TABS[i].id===id) return STK_TABS[i]; return STK_TABS[0]; }
 var K = { blob:null, origs:null, url:null, items:[], sel:null, drag:null, stop:null, busy:false };
-var stkTab = "basic";
+/* 묶음(B안, 사용자 요청 2026-12-04): 큰 탭 4개(이모티콘·글자·라벨·테이프) 안을 소제목을 단 한 목록으로 이어 내려 봅니다.
+   소제목 버튼(#stkJump)을 누르면 그 소제목으로 내려갑니다. 붙는 크기는 예전처럼 스티커가 원래 든 탭(STK_TABS)을 따릅니다. */
+function stkSeq(p, a, b){ var r=[]; for (var i=a;i<=b;i++) r.push(p+(i<10?"0":"")+i); return r; }
+function stkPick(p, list){ return list.split(",").map(function(n){ return p+n; }); }
+var STK_GROUPS = [
+  { id:"emo", name:"이모티콘", secs:[
+    ["기본", ["heart","star","spark","smile","crown","flower"]],
+    ["크롬", stkSeq("chr",1,20).filter(function(x){ return x!=="chr10"; })],
+    ["빵", stkSeq("brd",1,15)],
+    ["쿠션", stkSeq("csh",1,15)],
+    ["라인", ["mono03","mono06","mono08","mono12","edi06","edi09","edi12"]] ]},
+  { id:"abc", name:"글자", secs:[
+    ["신문", stkPick("letB","01,02,03,04,05,10,06,07,08,09,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26")],   // 파일 순서가 F 만 J 뒤라 A~Z 로
+    ["빵", stkSeq("brdL",1,26)],
+    ["쿠션", stkSeq("cshL",1,26)] ]},
+  { id:"lab", name:"라벨", secs:[
+    ["빈티지", stkSeq("vin",1,12)],
+    ["에디토리얼", stkPick("edi","01,02,03,04,05,07,08,10,11")],
+    ["모노", stkPick("mono","01,02,04,05,07,09,10,11")],
+    ["LOVE", ["love","s042","chr10"]] ]},
+  { id:"tape", name:"테이프", secs:[
+    ["단색", stkPick("tape","03,07,08,10,12,13,18,20,21,22,27,28,29,34,57,58,59")],
+    ["체크·줄무늬", stkPick("tape","05,09,14,15,16,17,30,31,33,35,38,39,41,51,55,56")],
+    ["도트·그림", stkPick("tape","01,02,04,06,11,19,23,24,25,26,32,36,37,40,42,43,44,45,46,47,48,49,50,52,53,54")] ]}
+];
+var stkGroup = "emo", stkFirst = [];   // stkFirst: 소제목마다 첫 스티커 버튼(내려가기·지금 소제목 표시에 씀)
+function stkGroupById(id){ for (var i=0;i<STK_GROUPS.length;i++) if (STK_GROUPS[i].id===id) return STK_GROUPS[i]; return STK_GROUPS[0]; }
 function buildStickerPal(){
-  var pal=$("stkPal"); pal.innerHTML=""; pal.scrollTop=0;
-  STICKERS.forEach(function(t){
-    if (t.tab !== stkTab) return;
-    var b=document.createElement("button"), im=document.createElement("img");
-    b.className="stk-btn"; b.dataset.id=t.id; b.setAttribute("aria-label", t.id+" 스티커");
-    im.src=t.url; im.alt=""; im.loading="lazy"; im.draggable=false;
-    b.appendChild(im); pal.appendChild(b);
+  var pal=$("stkPal"), g=stkGroupById(stkGroup); pal.innerHTML=""; pal.scrollTop=0; stkFirst=[];
+  buildChips($("stkJump"), g.secs.map(function(x, i){ return {id:i, name:x[0]}; }), 0, false);
+  g.secs.forEach(function(x){
+    var h=document.createElement("p"); h.className="stk-sec"; h.innerHTML=escapeHtml(x[0])+"<small>"+x[1].length+"개</small>"; pal.appendChild(h);
+    x[1].forEach(function(id, i){
+      var t=stickerById(id); if (!t) return;
+      var b=document.createElement("button"), im=document.createElement("img");
+      b.className="stk-btn"; b.dataset.id=t.id; b.setAttribute("aria-label", t.id+" 스티커");
+      im.src=t.url; im.alt=""; im.loading="lazy"; im.draggable=false;
+      b.appendChild(im); pal.appendChild(b);
+      if (!i) stkFirst.push(b);
+    });
   });
 }
 (function(){
   var pal=$("stkPal");
-  buildChips($("stkTabs"), STK_TABS, stkTab, false);
+  buildChips($("stkTabs"), STK_GROUPS, stkGroup, false);
   buildStickerPal();
   $("stkTabs").addEventListener("click", function(e){
     var b=e.target.closest(".chip"); if (!b) return;
-    stkTab=b.dataset.v; pressOnly($("stkTabs"), stkTab); buildStickerPal();
+    stkGroup=b.dataset.v; pressOnly($("stkTabs"), stkGroup); buildStickerPal();
+  });
+  function secTop(i){ var h=pal.querySelector(".stk-sec"); return stkFirst[i].offsetTop - (h ? h.offsetHeight : 0) - 4; }
+  $("stkJump").addEventListener("click", function(e){
+    var b=e.target.closest(".chip"); if (!b || !stkFirst.length) return;
+    pal.scrollTo({ top: secTop(Number(b.dataset.v)), behavior:"smooth" });
+  });
+  pal.addEventListener("scroll", function(){   // 지금 보이는 소제목 버튼을 눌린 모양으로
+    var on=0; stkFirst.forEach(function(b, i){ if (secTop(i) <= pal.scrollTop + 8) on=i; });
+    pressOnly($("stkJump"), on);
   });
   pal.addEventListener("click", function(e){
     var b=e.target.closest(".stk-btn"); if (!b || K.busy) return;

@@ -211,8 +211,10 @@ body[data-theme=studio] #sticker .stk-side{grid-column:3;grid-row:2;align-self:s
 body[data-theme=studio] #adjPane .adj-head h3{font-size:0}
 body[data-theme=studio] #adjPane .adj-head h3::after{content:"ADJUST";font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.12em;color:var(--muted)}
 body[data-theme=studio] #adjReset{background:none;border:0;font-family:var(--mono);font-size:13px;color:var(--muted);min-height:40px;padding:0 4px}
-body[data-theme=studio] #sticker .stk-pal{max-height:min(20vh,420px)}
-body[data-theme=studio] #sticker .stk-tabs .chip{width:72px;font-size:16px}   /* 카드 안쪽 폭(318)에 탭 4개가 한 줄로, "쿠션 글자"가 안 꺾이게 */
+body[data-theme=studio] #sticker .stk-pal{max-height:min(27vh,420px)}   /* 탭이 한 줄로 줄어 그만큼 키움(2026-12-04) */
+body[data-theme=studio] #sticker .stk-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+body[data-theme=studio] #sticker .stk-tabs .chip{width:auto;font-size:16px}   /* 큰 탭 4개(이모티콘·글자·라벨·테이프)가 카드 폭을 나눠 씀 */
+body[data-theme=studio] #sticker .stk-sec{background:#FFFFFF}
 body[data-theme=studio] #sticker .guide{font-size:16px}
 body[data-theme=studio] #sticker .pick-timer b{font-size:20px}
 
@@ -528,8 +530,12 @@ body[data-theme=light] .stk-btn{border-color:#D5D8DE;box-shadow:0 6px 14px rgba(
 .guide b{font-weight:700}
 .stk-tabs{justify-content:flex-start;gap:8px}
 .stk-tabs .chip{width:80px;min-height:56px;padding:0;font-size:17px;white-space:nowrap}
-body #sticker .stk-tabs .chip[data-v=editorial]{font-size:14px;letter-spacing:-.03em}   /* 다섯 글자라 탭 폭에 맞춤 */
-.stk-pal{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-height:min(42vh,420px);overflow-y:auto;overscroll-behavior:contain;padding-right:4px;align-content:start}
+.stk-pal{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-height:min(42vh,420px);overflow-y:auto;overscroll-behavior:contain;padding-right:4px;align-content:start}
+/* 묶음 안 소제목(B안, 2026-12-04): 줄 하나를 다 쓰고 내려도 위에 붙어 있음. 바로가기 버튼은 한 줄 */
+.stk-sec{grid-column:1 / -1;position:sticky;top:0;z-index:1;margin:0;padding:8px 2px 6px;background:var(--panel,#fff);font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline}
+.stk-sec small{font-size:12px;font-weight:400;color:var(--muted)}
+.stk-jump{flex-wrap:nowrap;justify-content:flex-start;gap:6px;overflow-x:auto}
+.stk-jump .chip{min-height:44px;padding:0 12px;font-size:15px;white-space:nowrap;flex:none}
 .stk-btn{aspect-ratio:1;border-radius:12px;background:var(--panel);border:1px solid var(--line);padding:10px;display:flex;align-items:center;justify-content:center}
 .stk-btn img{max-width:100%;max-height:100%;pointer-events:none}
 .stk-btn:active{transform:scale(.95)}
@@ -905,6 +911,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;
     <div class="stk-side">
       <div id="stkPane">
         <div class="chips stk-tabs" id="stkTabs" role="group" aria-label="스티커 종류"></div>
+        <div class="chips stk-jump" id="stkJump" role="group" aria-label="소제목으로 가기"></div>
         <div class="stk-pal" id="stkPal" role="group" aria-label="스티커"></div>
         <p class="guide"><span>안내</span>스티커를 누르면 <b>사진 가운데</b>에 붙어요. 끌어서 옮기고, 모서리 손잡이로 <b>✕ 빼기 · ↻ 돌리기 · ⤡ 크기</b>를 바꿔요.</p>
       </div>
