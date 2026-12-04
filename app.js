@@ -1962,7 +1962,7 @@ function lookShot(src, w, h){
    폴더는 관리자 "사진 폴더 고르기"로 한 번 고릅니다(크롬 폴더 읽기 권한, kv "photoDir"). 촬영을 시작할 때 있던 파일은 건너뜁니다.
    파일 크기가 0.4초 동안 그대로면 다 쓴 것으로 봅니다. 촬영이 끝났는데 6초 안에 파일이 안 오면 그 컷은 HDMI 캡처를 그대로 씁니다.
    릴리즈를 눌렀는데 HDMI 로 셔터를 못 알아챈 컷이 있으면 그 뒤 컷들이 한 장씩 밀릴 수 있습니다. */
-var TETHER = { dir:null, ok:false, on:false, seen:{}, size:{}, files:[], queue:[], pending:0, timer:0 };
+var TETHER = { dir:null, ok:false, on:false, hold:false, seen:{}, size:{}, files:[], queue:[], pending:0, timer:0 };   // hold: 촬영 중에는 파일이 와도 바로 안 바꿈
 kvGet("photoDir").then(function(h){ TETHER.dir = h || null; syncPhotoDirNote(); }).catch(function(){});
 function syncPhotoDirNote(){
   $("photoDirNote").textContent = TETHER.dir
@@ -1994,7 +1994,7 @@ function tetherList(){   // 폴더 안 JPG 파일 손잡이 목록
   })();
 }
 function tetherStart(){
-  var T=TETHER; tetherStop(); T.files=[]; T.queue=[]; T.pending=0; T.seen={}; T.size={};
+  var T=TETHER; tetherStop(); T.files=[]; T.queue=[]; T.pending=0; T.seen={}; T.size={}; T.hold=false;
   if (!T.dir || !T.ok) return;
   T.on=true;
   tetherList().then(function(list){ list.forEach(function(h){ T.seen[h.name]=1; }); if (T.on) T.timer=setTimeout(tetherPoll, 400); })
@@ -2011,7 +2011,7 @@ function tetherPoll(){
       if (f.size>0 && T.size[f.name]===f.size){ T.seen[f.name]=1; T.files.push(f); }   // 크기가 그대로면 다 쓴 파일
       else T.size[f.name]=f.size;
     });
-    tetherAssign();
+    if (!T.hold) tetherAssign();   // 촬영 중이면 다음 셔터를 잡은 직후(runSession)에 바꿉니다
   }).catch(function(){}).then(function(){ if (T.on) T.timer=setTimeout(tetherPoll, 400); });
 }
 /* 찍은 컷 번호(queue)와 새 파일(files)을 순서대로 짝지어, 그 컷을 카메라 원본으로 바꿉니다 */
@@ -2038,7 +2038,7 @@ function tetherAssign(){
 /* 촬영이 끝나면 남은 파일을 최대 6초 기다린 뒤 폴더 보기를 멈춥니다. 바꾸는 중인 컷(pending)은 끝까지 기다립니다
    (고르기 화면이 컷 그림을 그대로 쓰므로, 화면을 연 뒤에 바뀌면 빈 칸이 됩니다) */
 function tetherFinish(){
-  var T=TETHER; if (!T.on && !T.pending) return Promise.resolve();
+  var T=TETHER; T.hold=false; tetherAssign(); if (!T.on && !T.pending) return Promise.resolve();
   var end=Date.now()+6000;
   return (function check(){
     if (S.cancelled || Date.now()>end){ tetherStop(); T.queue=[]; }
@@ -2193,6 +2193,10 @@ function runSession(){
   var need = needShots(L), total = shootTotal(L), pick = pickMode();
   S.shots=[]; S.cancelled=false; S.enough=false; ticks(0,total); clearShootPv();
   tetherStart();   // 사진 폴더를 골라 두었으면 릴리즈마다 카메라 원본으로 바꿉니다
+  /* 원본 바꾸기(큰 JPG 줄이기·보정)는 PC 를 잠깐 멈춥니다. 셀프타이머 도중 파일이 와서 바로 바꾸면, 그사이 지나간 셔터의 검은 화면을 못 봐
+     컷이 통째로 빠졌습니다(사용자 2026-12-04, PC 실제 카메라). 그래서 촬영 중에는 파일을 모아 두고, 셔터를 잡은 직후(카메라가 찍은 사진을
+     보여 주는 동안이라 다음 셔터가 올 수 없는 때)에만 바꿉니다. 남은 것은 tetherFinish 가 바꿉니다. */
+  TETHER.hold = true;
   function next(i){
     if (S.cancelled || S.enough || i>=total) return Promise.resolve();
     return waitRelease(i+1, total).then(function(c){
