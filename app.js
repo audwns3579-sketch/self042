@@ -3790,25 +3790,6 @@ function notifyFail(name, left, sum){
     S.copies = Math.min(MAX_COPIES, Math.max(1, copies()+a[1])); syncPrintBtn();
   });
 });
-/* 같은 사진을 n 장 보냅니다. 앞 장 대답이 온 뒤에 다음 장을 보내고, 하나라도 실패하면 거기서 멈춥니다(e.sent = 보낸 장수). */
-function sendCopies(n, send){
-  var sent = 0;
-  function next(){
-    return send().then(function(r){ return r.json(); }).then(function(j){
-      if (!j.ok) throw new Error(j.error || "인화하지 못했습니다.");
-      if (++sent < n) return next();
-    });
-  }
-  return next().catch(function(e){ e.sent = sent; throw e; });
-}
-/* 일부만 나갔으면 남은 장수만 남기고 장수를 못 바꾸게 해, 다시 눌러도 더 뽑히지 않게 합니다. 금액은 처음 장수 그대로 둡니다.
-   돌려주는 글은 안내 앞에 붙입니다. */
-function copiesLeft(n, sent){
-  if (!sent) return "";
-  S.partial = S.partial || n;
-  S.copies = n - sent;
-  return n+"장 중 "+sent+"장만 보냈습니다.\n";
-}
 /* 맥의 인화 서버(instax/relay, POST /print-epson)로 보내 엡손 SC-P904 에서 5×7 무테로 바로 뽑습니다(사용자 요청).
    한 번 보내면 다시 찍기 전까지 막습니다(두 번 눌러 두 장 나가는 것을 막으려는 것). */
 function printEpson(){
@@ -3821,16 +3802,19 @@ function printEpson(){
   var L = enabledLayouts()[cur], fc = L && frameColor(L);
   var bg = fc ? fc.bg.slice(1) : !L ? "FFFFFF" : L.style === "film" ? "1B1713" : L.style === "bw" ? BW_STRIP.slice(1) : L.bg ? L.bg.slice(1) : "FFFFFF";
   var mine = S.blob, n = copies(), url = relayUrl(), sum = priceOf(n), name = (L && L.name) || "";   // 대답은 첫 화면으로 간 뒤에 올 수 있어서, 지금 손님 것일 때만 화면을 바꿉니다
-  sendCopies(n, function(){ return fetch(url+"/print-epson?bg="+bg, { method:"POST", headers:{"Content-Type":"image/jpeg"}, body:mine }); })
-    .then(function(){
+  // n 장을 한 번에 보내 맥이 한 인쇄 작업으로 뽑습니다(장마다 따로 보내면 느렸음, 2026-12-05). 성공·실패는 n 장 전부 같이입니다
+  fetch(url+"/print-epson?bg="+bg+"&n="+n, { method:"POST", headers:{"Content-Type":"image/jpeg"}, body:mine })
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if (!j.ok) throw new Error(j.error || "인화하지 못했습니다.");
       if (S.blob !== mine) return;
       S.printed = true;
       if (!motion) say("프린터로 보냈습니다. 잠시 뒤 사진이 나옵니다.", 8000);
     })
     .catch(function(e){
-      if (S.blob !== mine){ console.warn("앞 손님 인화 실패", e); notifyFail(name, n - (e.sent||0), sum); return; }
+      if (S.blob !== mine){ console.warn("앞 손님 인화 실패", e); notifyFail(name, n, sum); return; }
       closePrintMotion();
-      say(copiesLeft(n, e.sent)+"인화를 보내지 못했습니다. 맥에서 인화 서버가 켜져 있는지 확인해 주세요.\n("+relayUrl()+" · "+(e && e.message || e)+")", 0);
+      say("인화를 보내지 못했습니다. 맥에서 인화 서버가 켜져 있는지 확인해 주세요.\n("+relayUrl()+" · "+(e && e.message || e)+")", 0);
     })
     .then(function(){ if (S.blob === mine){ S.printing = false; syncPrintBtn(); } });
 }
